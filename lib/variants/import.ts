@@ -1,49 +1,23 @@
-import { eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { ifcElements, lineItems, variantModels, variants, type LineItem } from '@/lib/db/schema';
+import { ifcElements, lineItems, modelVersions, variantModels, variants } from '@/lib/db/schema';
 import { parseBoq, type ColumnMapper } from '@/lib/import/boq';
 import { parseIfc, type ParsedIfcElement } from '@/lib/import/ifc';
-import { LINK_THRESHOLD, tokenOverlap } from '@/lib/text/similarity';
+import { ifcElementRows, lineItemRows, nextVersionNumber, sourceFingerprint, type UploadedFile } from './versions';
 
-export type UploadedFile = { name: string; data: Uint8Array };
+export { linkElement, type UploadedFile } from './versions';
 
-/** Picks the line item an IFC element links to. Exact GlobalId first, then material-name overlap. */
-export function linkElement(
-  el: ParsedIfcElement,
-  items: Pick<LineItem, 'id' | 'rowIndex' | 'ifcGlobalId' | 'materialText' | 'description'>[]
-): { lineItemId: number; method: 'global_id' | 'material' } | null {
-  const byGuid = items.filter((i) => i.ifcGlobalId === el.globalId).sort((a, b) => a.rowIndex - b.rowIndex);
-  if (byGuid.length) {
-    // Prefer the layer whose material is the element's first material (structural layer order).
-    const primary = byGuid.find((i) => el.materialNames.includes(i.materialText)) ?? byGuid[0];
-    return { lineItemId: primary.id, method: 'global_id' };
-  }
-  let best: { id: number; score: number; row: number } | null = null;
-  for (const i of items) {
-    if (i.ifcGlobalId) continue; // rows that name another element are not candidates
-    const score = Math.max(0, ...el.materialNames.map((m) => tokenOverlap(m, i.materialText)));
-    if (score >= LINK_THRESHOLD && (!best || score > best.score || (score === best.score && i.rowIndex < best.row))) {
-      best = { id: i.id, score, row: i.rowIndex };
-    }
-  }
-  return best ? { lineItemId: best.id, method: 'material' } : null;
-}
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export async function importVariant(opts: {
-  projectId: number;
-  name: string;
-  boq: UploadedFile;
-  ifc?: UploadedFile | null;
-  mapper?: ColumnMapper;
-}) {
+/** Parses the uploaded files. IFC problems become a warning; the version then uses the BOQ only. */
+async function parseSources(opts: { boq: UploadedFile; ifc?: UploadedFile | null; mapper?: ColumnMapper }) {
   const boq = await parseBoq(opts.boq.data, { mapper: opts.mapper });
-
-  let ifcElementsParsed: ParsedIfcElement[] = [];
+  let elements: ParsedIfcElement[] = [];
   let ifcWarning: string | null = null;
   if (opts.ifc) {
     try {
-      ifcElementsParsed = (await parseIfc(opts.ifc.data)).elements;
-      if (ifcElementsParsed.length === 0) {
+      elements = (await parseIfc(opts.ifc.data)).elements;
+      if (elements.length === 0) {
         ifcWarning = 'The IFC file contains no building elements; the variant uses the bill of quantities only.';
         console.warn(`[import] ${ifcWarning}`);
       }
@@ -54,7 +28,54 @@ export async function importVariant(opts: {
   } else {
     ifcWarning = 'No IFC uploaded; the variant uses the bill of quantities only.';
   }
+  return { boq, elements, ifcWarning };
+}
 
+/** Writes one new version (line items, IFC elements, model file) for an existing variant row. */
+async function writeVersion(
+  tx: Tx,
+  variantId: number,
+  opts: { boq: UploadedFile; ifc?: UploadedFile | null; note?: string | null },
+  parsed: Awaited<ReturnType<typeof parseSources>>
+) {
+  const existing = await tx.select({ versionNumber: modelVersions.versionNumber }).from(modelVersions).where(eq(modelVersions.variantId, variantId));
+  const [version] = await tx
+    .insert(modelVersions)
+    .values({ variantId, versionNumber: nextVersionNumber(existing), note: opts.note?.trim() || null, ...sourceFingerprint(opts.boq, opts.ifc) })
+    .returning();
+  const scope = { variantId, modelVersionId: version.id };
+
+  const inserted = parsed.boq.items.length ? await tx.insert(lineItems).values(lineItemRows(parsed.boq, scope)).returning() : [];
+
+  // Keep the model file for the 3D view (only if it parsed into building elements). One per variant: the latest.
+  if (opts.ifc && parsed.elements.length) {
+    await tx.delete(variantModels).where(eq(variantModels.variantId, variantId));
+    await tx.insert(variantModels).values({ variantId, filename: opts.ifc.name, data: Buffer.from(opts.ifc.data) });
+  }
+
+  if (parsed.elements.length) {
+    await tx.insert(ifcElements).values(ifcElementRows(parsed.elements, inserted, scope));
+    // Line items without an element type take it from their linked IFC element.
+    const typeByGuid = new Map(parsed.elements.map((e) => [e.globalId, e.ifcType]));
+    for (const li of inserted) {
+      if (!li.elementType && li.ifcGlobalId && typeByGuid.has(li.ifcGlobalId)) {
+        await tx.update(lineItems).set({ elementType: typeByGuid.get(li.ifcGlobalId)! }).where(eq(lineItems.id, li.id));
+      }
+    }
+  }
+  return { version, lineItems: inserted.length };
+}
+
+/** Creates a variant and its version 1 from the uploaded files. */
+export async function importVariant(opts: {
+  projectId: number;
+  name: string;
+  boq: UploadedFile;
+  ifc?: UploadedFile | null;
+  mapper?: ColumnMapper;
+  note?: string | null;
+}) {
+  const parsed = await parseSources(opts);
   return db.transaction(async (tx) => {
     const [variant] = await tx
       .insert(variants)
@@ -64,95 +85,53 @@ export async function importVariant(opts: {
         boqFilename: opts.boq.name,
         ifcFilename: opts.ifc?.name ?? null,
         status: 'uploaded',
-        ifcWarning,
+        ifcWarning: parsed.ifcWarning,
       })
       .returning();
-
-    const inserted = await tx
-      .insert(lineItems)
-      .values(
-        boq.items.map((it) => ({
-          variantId: variant.id,
-          rowIndex: it.rowIndex,
-          code: it.code,
-          description: it.description,
-          materialText: it.materialText,
-          quantity: it.quantity,
-          unit: it.unit,
-          rawUnit: it.rawUnit,
-          thicknessM: it.thicknessM,
-          densityKgM3: it.densityKgM3,
-          ifcGlobalId: it.ifcGlobalId,
-          elementType: it.elementType,
-          rawJson: { sheet: boq.sheetName, mapping: boq.mappingSource, row: it.raw },
-        }))
-      )
-      .returning();
-
-    // Keep the model file for the 3D view (only if it parsed into building elements).
-    if (opts.ifc && ifcElementsParsed.length) {
-      await tx.insert(variantModels).values({ variantId: variant.id, filename: opts.ifc.name, data: Buffer.from(opts.ifc.data) });
-    }
-
-    if (ifcElementsParsed.length) {
-      await tx.insert(ifcElements).values(
-        ifcElementsParsed.map((el) => {
-          const link = linkElement(el, inserted);
-          return {
-            variantId: variant.id,
-            globalId: el.globalId,
-            ifcType: el.ifcType,
-            name: el.name,
-            tag: el.tag,
-            materialNames: el.materialNames,
-            volumeM3: el.volumeM3,
-            areaM2: el.areaM2,
-            lineItemId: link?.lineItemId ?? null,
-            linkMethod: link?.method ?? null,
-          };
-        })
-      );
-      // Line items without an element type take it from their linked IFC element.
-      const typeByGuid = new Map(ifcElementsParsed.map((e) => [e.globalId, e.ifcType]));
-      for (const li of inserted) {
-        if (!li.elementType && li.ifcGlobalId && typeByGuid.has(li.ifcGlobalId)) {
-          await tx.update(lineItems).set({ elementType: typeByGuid.get(li.ifcGlobalId)! }).where(eq(lineItems.id, li.id));
-        }
-      }
-    }
-    return { variant, lineItems: inserted.length, ifcElements: ifcElementsParsed.length, ifcWarning, skipped: boq.skipped };
+    const w = await writeVersion(tx, variant.id, opts, parsed);
+    return { variant, version: w.version, lineItems: w.lineItems, ifcElements: parsed.elements.length, ifcWarning: parsed.ifcWarning, skipped: parsed.boq.skipped };
   });
 }
 
 /**
- * Attach (or replace) the IFC model of an existing variant, e.g. when it was imported without one.
- * Quantities are unchanged; elements are (re)linked to the variant's existing line items.
+ * Re-import: adds a new version to an existing variant instead of overwriting its line items.
+ * Older versions, their line items, matches and stored results are left untouched. The variant
+ * goes back to `uploaded` so the new version's lines are matched (cached materials match instantly).
+ */
+export async function importVersion(opts: {
+  variantId: number;
+  boq: UploadedFile;
+  ifc?: UploadedFile | null;
+  mapper?: ColumnMapper;
+  note?: string | null;
+}) {
+  const parsed = await parseSources(opts);
+  return db.transaction(async (tx) => {
+    const w = await writeVersion(tx, opts.variantId, opts, parsed);
+    await tx
+      .update(variants)
+      .set({ boqFilename: opts.boq.name, ifcFilename: opts.ifc?.name ?? null, ifcWarning: parsed.ifcWarning, status: 'uploaded', statusMessage: null })
+      .where(eq(variants.id, opts.variantId));
+    return { version: w.version, lineItems: w.lineItems, ifcElements: parsed.elements.length, ifcWarning: parsed.ifcWarning, skipped: parsed.boq.skipped };
+  });
+}
+
+/**
+ * Attach (or replace) the IFC model of the variant's latest version, e.g. when it was imported
+ * without one. Quantities are unchanged, so no new version is created; elements are (re)linked to
+ * the latest version's line items. Older versions keep their elements.
  */
 export async function attachModel(variantId: number, ifc: UploadedFile) {
   const parsed = (await parseIfc(ifc.data)).elements;
   if (parsed.length === 0) throw new Error('The IFC file contains no building elements.');
-  const items = await db.select().from(lineItems).where(eq(lineItems.variantId, variantId));
+  const [version] = await db.select().from(modelVersions).where(eq(modelVersions.variantId, variantId)).orderBy(desc(modelVersions.versionNumber)).limit(1);
+  if (!version) throw new Error('This variant has no imported version yet.');
+  const items = await db.select().from(lineItems).where(eq(lineItems.modelVersionId, version.id));
   await db.transaction(async (tx) => {
     await tx.delete(variantModels).where(eq(variantModels.variantId, variantId));
     await tx.insert(variantModels).values({ variantId, filename: ifc.name, data: Buffer.from(ifc.data) });
-    await tx.delete(ifcElements).where(eq(ifcElements.variantId, variantId));
-    await tx.insert(ifcElements).values(
-      parsed.map((el) => {
-        const link = linkElement(el, items);
-        return {
-          variantId,
-          globalId: el.globalId,
-          ifcType: el.ifcType,
-          name: el.name,
-          tag: el.tag,
-          materialNames: el.materialNames,
-          volumeM3: el.volumeM3,
-          areaM2: el.areaM2,
-          lineItemId: link?.lineItemId ?? null,
-          linkMethod: link?.method ?? null,
-        };
-      })
-    );
+    await tx.delete(ifcElements).where(and(eq(ifcElements.variantId, variantId), eq(ifcElements.modelVersionId, version.id)));
+    await tx.insert(ifcElements).values(ifcElementRows(parsed, items, { variantId, modelVersionId: version.id }));
     await tx.update(variants).set({ ifcFilename: ifc.name, ifcWarning: null }).where(eq(variants.id, variantId));
   });
   return { elements: parsed.length };

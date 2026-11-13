@@ -1,9 +1,31 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { ifcElements, lineItems, matches, projects, results, variants, type MatchStatus } from '@/lib/db/schema';
+import { ifcElements, lineItems, matches, modelVersions, projects, results, variants, type MatchStatus, type ModelVersion } from '@/lib/db/schema';
 import { CALC_VERSION, computeVariant, type EngineLine, type VariantResult } from '@/lib/calc/engine';
 import type { CanonicalUnit } from '@/lib/calc/units';
 import { loadEpds, toEngineEpd, type EpdWithStages } from '@/lib/epd/store';
+import { pickVersion, resultRows } from './versions';
+
+/** All versions of a variant, newest first. */
+export async function listVersions(variantId: number): Promise<ModelVersion[]> {
+  return db.select().from(modelVersions).where(eq(modelVersions.variantId, variantId)).orderBy(desc(modelVersions.versionNumber));
+}
+
+/**
+ * Id of the version to work on: `versionId` if given, else the latest. -1 when the variant has
+ * no versions (matches no rows).
+ */
+export async function resolveVersionId(variantId: number, versionId?: number | null): Promise<number> {
+  if (versionId != null) return versionId;
+  const [v] = await db.select({ id: modelVersions.id }).from(modelVersions).where(eq(modelVersions.variantId, variantId)).orderBy(desc(modelVersions.versionNumber)).limit(1);
+  return v?.id ?? -1;
+}
+
+/** Versions of a variant plus the one to show (`requested` version number, else the latest). */
+export async function versionsFor(variantId: number, requested?: number | null) {
+  const versions = await listVersions(variantId);
+  return { versions, ...pickVersion(versions, requested) };
+}
 
 export type VariantData = {
   lines: EngineLine[];
@@ -31,8 +53,14 @@ export function limitStages(lines: EngineLine[], allStages: boolean): EngineLine
   );
 }
 
-export async function loadVariantData(variantId: number): Promise<VariantData> {
-  const lineRows = await db.select().from(lineItems).where(eq(lineItems.variantId, variantId)).orderBy(asc(lineItems.rowIndex));
+/** Line items, matches and EPDs of one version (default: the latest). */
+export async function loadVariantData(variantId: number, versionId?: number | null): Promise<VariantData> {
+  const vid = await resolveVersionId(variantId, versionId);
+  const lineRows = await db
+    .select()
+    .from(lineItems)
+    .where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, vid)))
+    .orderBy(asc(lineItems.rowIndex));
   const ids = lineRows.map((l) => l.id);
   const matchList = ids.length ? await db.select().from(matches).where(inArray(matches.lineItemId, ids)) : [];
   const matchRows = new Map(matchList.map((m) => [m.lineItemId, m]));
@@ -62,23 +90,25 @@ export async function loadVariantData(variantId: number): Promise<VariantData> {
   return { lines, epds: epdMap, matchRows, lineRows };
 }
 
-export async function computeForVariant(variantId: number, opts: { allStages: boolean }) {
+export async function computeForVariant(variantId: number, opts: { allStages: boolean; versionId?: number | null }) {
   const [row] = await db
     .select({ gfa: projects.gfaM2 })
     .from(variants)
     .innerJoin(projects, eq(projects.id, variants.projectId))
     .where(eq(variants.id, variantId));
-  const data = await loadVariantData(variantId);
+  const data = await loadVariantData(variantId, opts.versionId);
   const result = computeVariant(limitStages(data.lines, opts.allStages), { gfaM2: row?.gfa ?? null });
   return { data, result };
 }
 
 /**
- * Recomputes a variant with all stages, stores conversion results on matches and
- * replaces the variant's rows in `results`. Display-time plan limits are applied separately.
+ * Recomputes the latest version of a variant with all stages, stores conversion results on
+ * matches and replaces that version's rows in `results` (older versions keep theirs).
+ * Display-time plan limits are applied separately.
  */
 export async function recalculateVariant(variantId: number): Promise<VariantResult> {
-  const { data, result } = await computeForVariant(variantId, { allStages: true });
+  const versionId = await resolveVersionId(variantId);
+  const { data, result } = await computeForVariant(variantId, { allStages: true, versionId });
   await db.transaction(async (tx) => {
     for (const r of result.lines) {
       const m = data.matchRows.get(r.lineItemId);
@@ -96,30 +126,32 @@ export async function recalculateVariant(variantId: number): Promise<VariantResu
         })
         .where(eq(matches.id, m.id));
     }
-    await tx.delete(results).where(eq(results.variantId, variantId));
-    const rows = result.lines
-      .filter((l) => l.included)
-      .flatMap((l) =>
-        l.stages.map((s) => ({ variantId, lineItemId: l.lineItemId, stage: s.stage, kgCo2e: s.kgCo2e, calcVersion: CALC_VERSION }))
-      );
+    // Same rule as replaceVersionResults(): only this version's rows are replaced.
+    await tx.delete(results).where(and(eq(results.variantId, variantId), eq(results.modelVersionId, versionId)));
+    const rows = resultRows(result.lines, { variantId, modelVersionId: versionId }, CALC_VERSION);
     for (let i = 0; i < rows.length; i += 500) await tx.insert(results).values(rows.slice(i, i + 500));
   });
   return result;
 }
 
 export async function unmatchedLineItems(variantId: number) {
+  const vid = await resolveVersionId(variantId);
   return db
     .select({ id: lineItems.id, materialText: lineItems.materialText })
     .from(lineItems)
     .leftJoin(matches, eq(matches.lineItemId, lineItems.id))
-    .where(and(eq(lineItems.variantId, variantId), isNull(matches.id)))
+    .where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, vid), isNull(matches.id)))
     .orderBy(asc(lineItems.rowIndex));
 }
 
-/** GlobalIds per line item: the BOQ's GlobalId (if present in the IFC) plus elements linked to it. */
-export async function ifcIdsByLine(variantId: number): Promise<Map<number, string[]>> {
-  const els = await db.select().from(ifcElements).where(eq(ifcElements.variantId, variantId));
-  const lines = await db.select({ id: lineItems.id, guid: lineItems.ifcGlobalId }).from(lineItems).where(eq(lineItems.variantId, variantId));
+/** GlobalIds per line item of one version (default: latest): the BOQ's GlobalId (if present in the IFC) plus elements linked to it. */
+export async function ifcIdsByLine(variantId: number, versionId?: number | null): Promise<Map<number, string[]>> {
+  const vid = await resolveVersionId(variantId, versionId);
+  const els = await db.select().from(ifcElements).where(and(eq(ifcElements.variantId, variantId), eq(ifcElements.modelVersionId, vid)));
+  const lines = await db
+    .select({ id: lineItems.id, guid: lineItems.ifcGlobalId })
+    .from(lineItems)
+    .where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, vid)));
   const known = new Set(els.map((e) => e.globalId));
   const out = new Map<number, string[]>();
   for (const l of lines) if (l.guid && known.has(l.guid)) out.set(l.id, [l.guid]);

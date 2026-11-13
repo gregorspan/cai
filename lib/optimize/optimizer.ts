@@ -1,14 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { ifcElements, lineItems, matches, materialPrices, variantModels, variants } from '@/lib/db/schema';
+import { ifcElements, lineItems, matches, materialPrices, modelVersions, variantModels, variants } from '@/lib/db/schema';
 import { computeLine, type EngineEpd, type EngineLine, type LineResult } from '@/lib/calc/engine';
 import { callTool, type ToolSpec } from '@/lib/ai/llm';
 import { getProduct } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
 import { upsertEpd } from '@/lib/epd/store';
 import { makeQueries, quarryCandidates } from '@/lib/match/matchLineItem';
-import { computeForVariant, recalculateVariant } from '@/lib/variants/calc';
+import { computeForVariant, recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 import { selectSwaps, type SwapOption } from './select';
 
 const MAX_GROUPS = 6;
@@ -150,19 +150,32 @@ export async function createOptimizedVariant(variantId: number, swaps: z.infer<t
     epdBySwap.push(await upsertEpd(n.epd, n.stages));
   }
   const [src] = await db.select().from(variants).where(eq(variants.id, variantId));
-  const srcLines = await db.select().from(lineItems).where(eq(lineItems.variantId, variantId));
+  // Copy the latest version only; the new variant starts at version 1.
+  const srcVersionId = await resolveVersionId(variantId);
+  const [srcVersion] = await db.select().from(modelVersions).where(eq(modelVersions.id, srcVersionId));
+  const srcLines = await db.select().from(lineItems).where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, srcVersionId)));
   const srcMatches = srcLines.length ? await db.select().from(matches).where(inArray(matches.lineItemId, srcLines.map((l) => l.id))) : [];
-  const srcEls = await db.select().from(ifcElements).where(eq(ifcElements.variantId, variantId));
+  const srcEls = await db.select().from(ifcElements).where(and(eq(ifcElements.variantId, variantId), eq(ifcElements.modelVersionId, srcVersionId)));
 
   const newId = await db.transaction(async (tx) => {
     const [v] = await tx
       .insert(variants)
       .values({ projectId: src.projectId, name: `${src.name} – optimized`, boqFilename: src.boqFilename, ifcFilename: src.ifcFilename, ifcWarning: src.ifcWarning, status: 'matching' })
       .returning();
+    const [ver] = await tx
+      .insert(modelVersions)
+      .values({
+        variantId: v.id,
+        versionNumber: 1,
+        sourceFileName: srcVersion?.sourceFileName ?? src.boqFilename ?? '(unknown)',
+        sourceFileHash: srcVersion?.sourceFileHash ?? 'unknown',
+        note: `Optimized copy of ${src.name}${srcVersion ? ` v${srcVersion.versionNumber}` : ''}`,
+      })
+      .returning();
     const idMap = new Map<number, number>();
     for (const l of srcLines) {
-      const { id, variantId: _v, ...rest } = l;
-      const [n] = await tx.insert(lineItems).values({ ...rest, variantId: v.id }).returning({ id: lineItems.id });
+      const { id, variantId: _v, modelVersionId: _mv, ...rest } = l;
+      const [n] = await tx.insert(lineItems).values({ ...rest, variantId: v.id, modelVersionId: ver.id }).returning({ id: lineItems.id });
       idMap.set(id, n.id);
     }
     const swapFor = new Map<number, number>();
@@ -182,7 +195,7 @@ export async function createOptimizedVariant(variantId: number, swaps: z.infer<t
     if (model) await tx.insert(variantModels).values({ variantId: v.id, filename: model.filename, data: model.data });
     if (srcEls.length) {
       await tx.insert(ifcElements).values(
-        srcEls.map(({ id: _id, variantId: _v, lineItemId, ...rest }) => ({ ...rest, variantId: v.id, lineItemId: lineItemId ? idMap.get(lineItemId) ?? null : null }))
+        srcEls.map(({ id: _id, variantId: _v, modelVersionId: _mv, lineItemId, ...rest }) => ({ ...rest, variantId: v.id, modelVersionId: ver.id, lineItemId: lineItemId ? idMap.get(lineItemId) ?? null : null }))
       );
     }
     return v.id;

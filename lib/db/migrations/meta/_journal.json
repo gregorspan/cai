@@ -22,6 +22,13 @@
       "when": 1794597474337,
       "tag": "0002_variant_models",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794598839333,
+      "tag": "0003_model_versions",
+      "breakpoints": true
     }
   ]
 }

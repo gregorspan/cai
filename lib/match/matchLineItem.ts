@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import { lineItems, matchCache, matches, type LineItem, type MatchStatus } from '@/lib/db/schema';
@@ -7,6 +7,7 @@ import { getProduct, QuarryUnavailableError, searchProducts } from '@/lib/quarry
 import { normalizeQuarryProduct, summarizeCandidate } from '@/lib/quarry/normalize';
 import { cacheCandidateSummary, searchCachedEpds, upsertEpd } from '@/lib/epd/store';
 import { normalizeText } from '@/lib/text/similarity';
+import { resolveVersionId } from '@/lib/variants/calc';
 
 /**
  * EPD matching. The LLM only proposes search queries and picks among real candidates;
@@ -285,12 +286,13 @@ export async function saveMatch(lineItemIds: number[], m: Pick<MaterialMatch, 'e
     .onConflictDoNothing({ target: matches.lineItemId });
 }
 
-/** Line items of a variant grouped by normalized material text (each group is matched once). */
+/** Line items of a variant's latest version grouped by normalized material text (each group is matched once). */
 export async function groupUnmatched(variantId: number) {
+  const vid = await resolveVersionId(variantId);
   const rows = await db
     .select()
     .from(lineItems)
-    .where(eq(lineItems.variantId, variantId))
+    .where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, vid)))
     .orderBy(asc(lineItems.rowIndex));
   const matched = rows.length
     ? new Set(

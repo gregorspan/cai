@@ -5,7 +5,7 @@ import { getUser } from '@/lib/db/queries';
 import { ifcElements, lineItems, materialPrices, matches, projects, receipts, teamMembers, variantModels, variants, epds } from '@/lib/db/schema';
 import { STAGE_GROUPS, type VariantResult } from '@/lib/calc/engine';
 import { getEntitlements } from '@/lib/entitlements';
-import { computeForVariant } from '@/lib/variants/calc';
+import { computeForVariant, versionsFor } from '@/lib/variants/calc';
 import { quarryStatus } from '@/lib/quarry/client';
 
 export async function pageTeam() {
@@ -54,18 +54,25 @@ export async function projectView(teamId: number, projectId: number, allStages: 
   return { project, variants: summaries };
 }
 
-export async function variantView(teamId: number, projectId: number, variantId: number, allStages: boolean) {
+/** `versionNumber`: which model version to show (read-only if not the latest); default latest. */
+export async function variantView(teamId: number, projectId: number, variantId: number, allStages: boolean, versionNumber?: number | null) {
   const [row] = await db
     .select({ variant: variants, project: projects })
     .from(variants)
     .innerJoin(projects, eq(projects.id, variants.projectId))
     .where(and(eq(variants.id, variantId), eq(projects.id, projectId), eq(projects.teamId, teamId)));
   if (!row) notFound();
-  const { data, result } = await computeForVariant(variantId, { allStages });
-  const els = await db.select().from(ifcElements).where(eq(ifcElements.variantId, variantId)).orderBy(asc(ifcElements.ifcType), asc(ifcElements.tag));
+  const { versions, version, isLatest } = await versionsFor(variantId, versionNumber);
+  const versionId = version?.id ?? -1;
+  const { data, result } = await computeForVariant(variantId, { allStages, versionId });
+  const els = await db
+    .select()
+    .from(ifcElements)
+    .where(and(eq(ifcElements.variantId, variantId), eq(ifcElements.modelVersionId, versionId)))
+    .orderBy(asc(ifcElements.ifcType), asc(ifcElements.tag));
   const recs = await db.select().from(receipts).where(eq(receipts.variantId, variantId)).orderBy(desc(receipts.createdAt)).limit(5);
   const [model] = await db.select({ filename: variantModels.filename }).from(variantModels).where(eq(variantModels.variantId, variantId));
-  return { ...row, data, result, ifcElements: els, receipts: recs, quarry: quarryStatus(), modelFilename: model?.filename ?? null };
+  return { ...row, data, result, ifcElements: els, receipts: recs, quarry: quarryStatus(), modelFilename: model?.filename ?? null, versions, version, isLatest };
 }
 
 export function stageGroupData(result: VariantResult) {
