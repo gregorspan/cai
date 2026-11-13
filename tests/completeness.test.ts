@@ -47,7 +47,7 @@ const line = (over: Partial<EngineLine> = {}): EngineLine => {
 
 function input(lines: EngineLine[], over: Partial<CompletenessInput> = {}): CompletenessInput {
   return {
-    lines: lines.map(computeLine),
+    lines: lines.map((l) => computeLine(l)),
     lineFacts: lines.map((l) => ({ lineItemId: l.lineItemId, ifcGlobalId: null, buildUp: false, proposedLayers: 0 })),
     elements: null,
     stageScope: 'A1-A3',
