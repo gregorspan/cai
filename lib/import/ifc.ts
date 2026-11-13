@@ -82,7 +82,7 @@ function wasmDir() {
   );
 }
 
-async function getApi() {
+export async function getApi() {
   if (!apiPromise) {
     apiPromise = (async () => {
       const api = new WebIFC.IfcAPI();
