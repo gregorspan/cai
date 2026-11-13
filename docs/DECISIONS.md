@@ -51,3 +51,12 @@ Where the spec could not be followed literally, the simplest working option was 
 29. `xlsx` is installed from the SheetJS CDN (0.20.3); the npm `xlsx@0.18.5` has known advisories and is unmaintained on npm.
 30. `zod` bumped `3.24 → 3.25` (MCP SDK imports `zod/v4`); the v3 API used by the starter is unchanged.
 31. `web-ifc` is a `serverExternalPackages` entry and its WASM path is set explicitly to `node_modules/web-ifc/` (override with `WEB_IFC_WASM_DIR`).
+
+## Model versions (#17)
+
+32. **Every import is a `model_versions` row.** Creating a variant makes version 1; "Upload new version" on the variant page adds version N+1 with its own line items and IFC elements. Nothing is overwritten: older line items, matches and `results` rows stay. `line_items`, `ifc_elements` and `results` carry `model_version_id`; recalculation replaces only the latest version's `results`. The pure rules live in `lib/variants/versions.ts`.
+33. **The latest version (highest `version_number`) is the working version.** Matching, recalculation, project totals, the optimizer and receipts use it. Older versions open read-only via `?v=<n>`; the match API refuses edits on their lines (409).
+34. **`source_file_name` / `source_file_hash`**: BOQ only → the BOQ name and sha256 of its bytes. BOQ + IFC → `"<boq> + <ifc>"` and sha256 of `"<boq sha256>:<ifc sha256>"`. Variants that existed before migration 0003 are backfilled as version 1 with hash `unknown` (the BOQ bytes were never stored).
+35. **One 3D model file per variant**: `variant_models` keeps the latest uploaded IFC only, so the 3D tab is shown for the latest version. Attaching a model to a variant without one does not create a version (quantities are unchanged); it replaces the latest version's elements.
+36. **Elements keep their IFC `GlobalId` across versions** (indexed), so a later per-revision diff (#13) can join on it. The diff itself is not built.
+37. **The re-imported version is matched again** through the normal match loop; identical material texts hit `match_cache`, so manual confirmations on the previous version are not carried over yet.

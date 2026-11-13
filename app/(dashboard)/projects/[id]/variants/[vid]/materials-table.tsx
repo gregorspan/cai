@@ -65,7 +65,8 @@ const FLAG_LABEL: Record<string, string> = {
   gwp_implausible: 'implausible GWP',
 };
 
-export function MaterialsTable({ rows }: { rows: MaterialRow[] }) {
+/** `readOnly`: older model versions show their matches without edit actions. */
+export function MaterialsTable({ rows, readOnly = false }: { rows: MaterialRow[]; readOnly?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState<{ id: number; mode: 'search' | 'pdf' } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -106,7 +107,7 @@ export function MaterialsTable({ rows }: { rows: MaterialRow[] }) {
           </thead>
           <tbody className="divide-y">
             {shown.map((r) => (
-              <FragmentRow key={r.lineItemId} r={r} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} />
+              <FragmentRow key={r.lineItemId} r={r} readOnly={readOnly} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} />
             ))}
           </tbody>
         </table>
@@ -115,7 +116,7 @@ export function MaterialsTable({ rows }: { rows: MaterialRow[] }) {
   );
 }
 
-function FragmentRow({ r, busy, open, setOpen, act }: { r: MaterialRow; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void> }) {
+function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow; readOnly: boolean; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void> }) {
   return (
     <>
       <tr className={r.included ? '' : 'bg-amber-50/40'}>
@@ -146,15 +147,15 @@ function FragmentRow({ r, busy, open, setOpen, act }: { r: MaterialRow; busy: bo
           {r.included && r.provenance && r.a1a3 !== null ? <Provenance value={r.a1a3} info={r.provenance} /> : <span className="text-xs text-amber-700">{r.exclusionReason}</span>}
         </Td>
         <Td className="whitespace-nowrap">
-          <div className="flex flex-col gap-1">
+          {readOnly ? <span className="text-xs text-gray-400">read-only</span> : <div className="flex flex-col gap-1">
             {r.epd && r.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })}>Confirm</Button>}
             {r.status !== 'rejected' && r.epd && <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(r.lineItemId, { action: 'reject' })}>Reject</Button>}
             <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'search' ? null : 'search')}>Change EPD</Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'pdf' ? null : 'pdf')}>Upload EPD PDF</Button>
-          </div>
+          </div>}
         </Td>
       </tr>
-      {open && (
+      {open && !readOnly && (
         <tr>
           <td colSpan={8} className="bg-gray-50 px-4 py-3">
             {open === 'search' ? <EpdSearch onPick={(item) => act(r.lineItemId, item.source === 'quarry' ? { action: 'choose_quarry', quarryProductId: Number(item.id) } : { action: 'choose_epd', epdId: item.epdId })} initial={r.material} /> : <PdfUpload lineItemId={r.lineItemId} onConfirm={(epdId) => act(r.lineItemId, { action: 'choose_epd', epdId })} />}

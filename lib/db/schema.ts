@@ -193,6 +193,29 @@ export const variants = pgTable(
   (t) => [index('variants_project_idx').on(t.projectId)]
 );
 
+/**
+ * One import of a variant's source files (BOQ, optionally IFC). Re-importing creates a new
+ * version instead of overwriting; line items, IFC elements and stored results point at the
+ * version they came from. The latest version (highest version_number) is the current one.
+ */
+export const modelVersions = pgTable(
+  'model_versions',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    versionNumber: integer('version_number').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    /** "<boq>" or "<boq> + <ifc>" */
+    sourceFileName: text('source_file_name').notNull(),
+    /** sha256 (hex) of the BOQ bytes, or of "<boq sha256>:<ifc sha256>" when an IFC was uploaded */
+    sourceFileHash: text('source_file_hash').notNull(),
+    note: text('note'),
+  },
+  (t) => [uniqueIndex('model_versions_variant_number_uq').on(t.variantId, t.versionNumber)]
+);
+
 export const UNITS = ['m3', 'm2', 'm', 'kg', 't', 'pcs'] as const;
 export type Unit = (typeof UNITS)[number];
 
@@ -203,6 +226,7 @@ export const lineItems = pgTable(
     variantId: integer('variant_id')
       .notNull()
       .references(() => variants.id, { onDelete: 'cascade' }),
+    modelVersionId: integer('model_version_id').references(() => modelVersions.id, { onDelete: 'cascade' }),
     rowIndex: integer('row_index').notNull(),
     code: text('code'),
     description: text('description').notNull(),
@@ -218,7 +242,7 @@ export const lineItems = pgTable(
     elementType: text('element_type'),
     rawJson: jsonb('raw_json').notNull(),
   },
-  (t) => [index('line_items_variant_idx').on(t.variantId)]
+  (t) => [index('line_items_variant_idx').on(t.variantId), index('line_items_version_idx').on(t.modelVersionId)]
 );
 
 export const ifcElements = pgTable(
@@ -228,6 +252,7 @@ export const ifcElements = pgTable(
     variantId: integer('variant_id')
       .notNull()
       .references(() => variants.id, { onDelete: 'cascade' }),
+    modelVersionId: integer('model_version_id').references(() => modelVersions.id, { onDelete: 'cascade' }),
     globalId: text('global_id').notNull(),
     ifcType: text('ifc_type').notNull(),
     name: text('name'),
@@ -238,7 +263,12 @@ export const ifcElements = pgTable(
     lineItemId: integer('line_item_id').references(() => lineItems.id, { onDelete: 'set null' }),
     linkMethod: varchar('link_method', { length: 20 }),
   },
-  (t) => [index('ifc_elements_variant_idx').on(t.variantId)]
+  (t) => [
+    index('ifc_elements_variant_idx').on(t.variantId),
+    index('ifc_elements_version_idx').on(t.modelVersionId),
+    /** elements keep their IFC GlobalId across versions, so a later diff can join on it */
+    index('ifc_elements_global_id_idx').on(t.globalId),
+  ]
 );
 
 export const EPD_SOURCES = ['quarry', 'pdf', 'fallback'] as const;
@@ -330,12 +360,13 @@ export const results = pgTable(
     lineItemId: integer('line_item_id')
       .notNull()
       .references(() => lineItems.id, { onDelete: 'cascade' }),
+    modelVersionId: integer('model_version_id').references(() => modelVersions.id, { onDelete: 'cascade' }),
     stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
     kgCo2e: num('kg_co2e').notNull(),
     calcVersion: varchar('calc_version', { length: 20 }).notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (t) => [index('results_variant_idx').on(t.variantId)]
+  (t) => [index('results_variant_idx').on(t.variantId), index('results_version_idx').on(t.modelVersionId)]
 );
 
 export const materialPrices = pgTable(
@@ -378,6 +409,7 @@ export const variantModels = pgTable('variant_models', {
 
 export type Project = typeof projects.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
+export type ModelVersion = typeof modelVersions.$inferSelect;
 export type LineItem = typeof lineItems.$inferSelect;
 export type NewLineItem = typeof lineItems.$inferInsert;
 export type IfcElement = typeof ifcElements.$inferSelect;

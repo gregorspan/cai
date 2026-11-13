@@ -7,7 +7,7 @@ import { HttpError, handle, parseId, requireLineItem, requireTeam } from '@/lib/
 import { getProduct } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
 import { upsertEpd } from '@/lib/epd/store';
-import { recalculateVariant } from '@/lib/variants/calc';
+import { recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm') }),
@@ -20,6 +20,9 @@ const bodySchema = z.discriminatedUnion('action', [
 export const POST = handle(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { teamId } = await requireTeam();
   const { lineItem, variant } = await requireLineItem(teamId, parseId((await params).id));
+  if (lineItem.modelVersionId !== (await resolveVersionId(variant.id))) {
+    throw new HttpError(409, 'This line belongs to an older version of the variant, which is read-only. Open the latest version to change matches.');
+  }
   const body = bodySchema.parse(await req.json());
   const [existing] = await db.select().from(matches).where(eq(matches.lineItemId, lineItem.id));
 

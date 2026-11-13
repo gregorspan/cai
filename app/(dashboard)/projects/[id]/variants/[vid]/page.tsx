@@ -8,6 +8,7 @@ import { a1a3Provenance } from '@/components/carbon/provenance-data';
 import { MaterialsTable, type MaterialRow } from './materials-table';
 import { OptimizePanel } from './optimize-panel';
 import { ReceiptPanel } from './receipt-panel';
+import { NewVersionForm } from './new-version-form';
 import { cn } from '@/lib/utils';
 import { Term } from '@/components/carbon/term';
 import { ModelViewer, type ViewerElement } from '@/components/carbon/model-viewer';
@@ -28,14 +29,18 @@ export default async function VariantPage({
   searchParams,
 }: {
   params: Promise<{ id: string; vid: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; v?: string }>;
 }) {
   const { id, vid } = await params;
-  const tab = (await searchParams).tab ?? 'overview';
+  const sp = await searchParams;
+  const tab = sp.tab ?? 'overview';
   const { teamId, ent } = await pageTeam();
-  const v = await variantView(teamId, Number(id), Number(vid), ent.allStages);
+  const v = await variantView(teamId, Number(id), Number(vid), ent.allStages, sp.v ? Number(sp.v) : null);
   const { result, variant, project } = v;
   const base = `/projects/${project.id}/variants/${variant.id}`;
+  // Older versions are addressed with ?v=<number>; the latest is the default URL.
+  const vq = !v.isLatest && v.version ? `&v=${v.version.versionNumber}` : '';
+  const latestNumber = v.versions[0]?.versionNumber ?? null;
 
   const rows: MaterialRow[] = result.lines.map((l) => {
     const m = v.data.matchRows.get(l.lineItemId);
@@ -100,12 +105,39 @@ export default async function VariantPage({
           <h1 className="text-2xl font-semibold text-gray-900">{variant.name}</h1>
           <StatusChip status={variant.status} />
         </div>
-        <p className="text-xs text-gray-500">{variant.boqFilename}{variant.ifcFilename ? ` + ${variant.ifcFilename}` : ''} · calc {result.calcVersion}</p>
+        <p className="text-xs text-gray-500">
+          {v.version ? v.version.sourceFileName : `${variant.boqFilename}${variant.ifcFilename ? ` + ${variant.ifcFilename}` : ''}`} · calc {result.calcVersion}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          {v.versions.length > 0 && <span className="text-gray-500">Model version:</span>}
+          {[...v.versions].reverse().map((ver) => {
+            const current = ver.id === v.version?.id;
+            const href = ver.versionNumber === latestNumber ? `${base}?tab=${tab}` : `${base}?tab=${tab}&v=${ver.versionNumber}`;
+            return (
+              <Link
+                key={ver.id}
+                href={href}
+                title={[`Imported ${ver.createdAt.toISOString().slice(0, 16).replace('T', ' ')}`, ver.sourceFileName, ver.note].filter(Boolean).join('\n')}
+                className={cn('rounded-full border px-2 py-0.5', current ? 'border-gray-900 bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-50')}
+              >
+                v{ver.versionNumber}{ver.versionNumber === latestNumber ? ' (latest)' : ''}
+              </Link>
+            );
+          })}
+          {v.isLatest && <NewVersionForm variantId={variant.id} projectId={project.id} />}
+        </div>
       </div>
+
+      {!v.isLatest && v.version && (
+        <Banner tone="blue">
+          You are viewing version {v.version.versionNumber} of {latestNumber} (imported {v.version.createdAt.toISOString().slice(0, 10)}{v.version.note ? `, “${v.version.note}”` : ''}). Older versions are read-only.{' '}
+          <Link href={`${base}?tab=${tab}`} className="underline">Open the latest version.</Link>
+        </Banner>
+      )}
 
       {v.quarry.online === false && <Banner>Quarry offline, using cached data.</Banner>}
       {variant.ifcWarning && <Banner tone="blue">{variant.ifcWarning}</Banner>}
-      {variant.status !== 'ready' && (
+      {v.isLatest && variant.status !== 'ready' && (
         <Banner tone={variant.status === 'error' ? 'red' : 'blue'}>
           Matching is not finished ({variant.status}). <Link href={`/projects/${project.id}`} className="underline">Resume matching on the project page.</Link>
           {variant.statusMessage && <span className="mt-1 block whitespace-pre-wrap text-xs">{variant.statusMessage}</span>}
@@ -114,7 +146,7 @@ export default async function VariantPage({
 
       <nav className="flex gap-1 border-b">
         {TABS.map(([key, label]) => (
-          <Link key={key} href={`${base}?tab=${key}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm', tab === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800')}>
+          <Link key={key} href={`${base}?tab=${key}${vq}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm', tab === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800')}>
             {label}
           </Link>
         ))}
@@ -145,7 +177,7 @@ export default async function VariantPage({
             <Banner>
               <b>{result.excluded.length} of {result.coverage.linesTotal} lines are excluded from the total.</b>{' '}
               These materials have no reliable EPD yet, so their carbon is not counted. Confirm or change the match on the{' '}
-              <Link href={`${base}?tab=materials`} className="underline">Materials tab</Link>.
+              <Link href={`${base}?tab=materials${vq}`} className="underline">Materials tab</Link>.
               <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
                 {result.excluded.map((e) => (
                   <li key={e.lineItemId}>row {e.rowIndex} · {e.materialText}: {e.reason}</li>
@@ -196,9 +228,14 @@ export default async function VariantPage({
         </div>
       )}
 
-      {tab === 'model' && <ModelViewer variantId={variant.id} elements={viewerElements} hasModel={!!v.modelFilename} />}
+      {tab === 'model' &&
+        (v.isLatest ? (
+          <ModelViewer variantId={variant.id} elements={viewerElements} hasModel={!!v.modelFilename} />
+        ) : (
+          <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed on the IFC elements tab.</p>
+        ))}
 
-      {tab === 'materials' && <MaterialsTable rows={rows} />}
+      {tab === 'materials' && <MaterialsTable rows={rows} readOnly={!v.isLatest} />}
 
       {tab === 'ifc' && (
         <section className="overflow-x-auto rounded-xl border bg-white">
@@ -226,14 +263,18 @@ export default async function VariantPage({
         </section>
       )}
 
-      {tab === 'optimize' &&
+      {!v.isLatest && (tab === 'optimize' || tab === 'receipt') && (
+        <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">Available for the latest version only.</p>
+      )}
+
+      {v.isLatest && tab === 'optimize' &&
         (ent.optimizer ? (
           <OptimizePanel variantId={variant.id} projectId={project.id} ready={variant.status === 'ready'} />
         ) : (
           <Locked feature="The optimizer">It proposes material swaps from Quarry to cut CO₂e by a target percentage.</Locked>
         ))}
 
-      {tab === 'receipt' && (
+      {v.isLatest && tab === 'receipt' && (
         <ReceiptPanel
           variantId={variant.id}
           ready={variant.status === 'ready'}
