@@ -354,6 +354,7 @@ export default async function VariantPage({
           variantId={variant.id}
           ready={variant.status === 'ready'}
           signed={ent.signedReceipts}
+          hasModel={!!v.modelFilename}
           receipts={v.receipts.map((r) => ({ id: r.id, sha256: r.sha256, signed: !!r.hmac, createdAt: r.createdAt.toISOString(), verifyPaid: r.verifyPaid }))}
         />
       )}
