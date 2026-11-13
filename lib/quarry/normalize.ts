@@ -120,6 +120,7 @@ export type NormalizedEpd = {
     externalId: string;
     productName: string;
     manufacturer: string | null;
+    manufacturerCountry: string | null;
     category: string | null;
     declaredUnit: string;
     declaredUnitAmount: number;
@@ -290,6 +291,12 @@ export function splitConsistency(
   return notes.length ? { flags: ['gwp_split_inconsistent'], notes } : { flags: [], notes: [] };
 }
 
+/** Uppercase ISO alpha-2 code, or null for anything else (e.g. "RER", "GLO", empty). */
+export function countryCode(v: string | null | undefined): string | null {
+  const c = (v ?? '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(c) ? c : null;
+}
+
 /** Normalizes a standard name ("EN 15804+A2 (EF 3.1)", "EN15804 + A1") to an EpdStandard. */
 export function parseStandard(text: string | null | undefined): EpdStandard | null {
   const m = /EN\s*15804\s*\+\s*A\s*([12])/i.exec(text ?? '');
@@ -412,6 +419,7 @@ export function normalizeQuarryProduct(input: unknown): NormalizedEpd | null {
       externalId: `${product.id}:${doc.id}`,
       productName: product.name,
       manufacturer: product.company?.name ?? doc.owner_text ?? null,
+      manufacturerCountry: countryCode(product.company?.country),
       category: cat ? cat.label?.en ?? cat.id : null,
       declaredUnit,
       declaredUnitAmount,

@@ -144,11 +144,21 @@ export async function makeQueries(ctx: Pick<MatchContext, 'materialText' | 'desc
 }
 
 /** Searches Quarry for each query and returns up to MAX_CANDIDATES product summaries with GWP data. */
-export async function quarryCandidates(queries: string[], limit = MAX_CANDIDATES) {
+/**
+ * `countries`: search once per country (Quarry's company-country filter), in the given order, so
+ * the first countries fill the candidate list first. `validEpd`: only products with a valid EPD.
+ */
+export async function quarryCandidates(
+  queries: string[],
+  limit = MAX_CANDIDATES,
+  opts: { countries?: string[] | null; validEpd?: boolean } = {}
+) {
   const ids: number[] = [];
-  for (const q of queries) {
-    const res = await searchProducts({ q, limit: 10, document_type: 'epd' });
-    for (const item of res.items) if (!ids.includes(item.id)) ids.push(item.id);
+  for (const country of opts.countries?.length ? opts.countries : [undefined]) {
+    for (const q of queries) {
+      const res = await searchProducts({ q, limit: 10, document_type: 'epd', ...(country ? { country } : {}), ...(opts.validEpd ? { epd: 'valid' as const } : {}) });
+      for (const item of res.items) if (!ids.includes(item.id)) ids.push(item.id);
+    }
   }
   const products = await mapLimit(ids.slice(0, limit), 5, async (id) => {
     try {

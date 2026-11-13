@@ -4,10 +4,24 @@ export type SwapOption = {
   groupKey: string; // material group (all lines of one material are swapped together)
   materialText: string;
   lineItemIds: number[];
-  currentKg: number; // A1-A3 of the group with the current EPD
-  current: { externalId: string; productName: string; source: string } | null;
-  alternative: { externalId: string; productName: string; source: string; quarryProductId: number | null; reason: string };
+  currentKg: number; // A1-A3 (+ A4 when transportCounted) of the group with the current EPD
+  current: { externalId: string; productName: string; source: string; manufacturer?: string | null; country?: string | null } | null;
+  alternative: {
+    externalId: string;
+    productName: string;
+    source: string;
+    quarryProductId: number | null;
+    reason: string;
+    manufacturer?: string | null;
+    /** ISO alpha-2 country of the manufacturer */
+    country?: string | null;
+    validUntil?: string | null;
+    /** days the EPD stays valid from the day of the run */
+    daysValid?: number | null;
+  };
   alternativeKg: number;
+  /** true when currentKg/alternativeKg include A4 transport (both EPDs declare it) */
+  transportCounted?: boolean;
   costDeltaEur: number | null; // null = price missing
   missingPrices: string[];
 };
