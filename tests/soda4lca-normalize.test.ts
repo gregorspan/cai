@@ -45,6 +45,7 @@ describe('normalizeSoda4lcaProcess', () => {
     expect(n.epd.sourceUrl).toBe(`https://data.environdec.com/datasetdetail/process.xhtml?uuid=${CONCRETE_UK}&version=07.01.007`);
     expect(n.epd.qualityFlags).toEqual([]);
     expect(n.epd.rawJson).toMatchObject({ gwp_method_name: 'Global Warming Potential - total (GWP-total)', gwp_unit: 'kg CO2 eq.', location: 'GB' });
+    expect(n.epd.manufacturerCountry).toBe('GB');
   });
 
   it('HU concrete: GWP-total found by name (different method UUID), density from mass/volume flow properties', () => {

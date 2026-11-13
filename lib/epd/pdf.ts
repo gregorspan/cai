@@ -84,6 +84,7 @@ export async function saveExtractedEpd(ex: ExtractedEpd, pdf: Uint8Array, filena
       externalId: `team${teamId}:${sha256Hex(Buffer.from(pdf).toString('base64')).slice(0, 24)}`,
       productName: ex.product_name,
       manufacturer: ex.manufacturer,
+      manufacturerCountry: null,
       category: null,
       declaredUnit: normalizeUnit(ex.declared_unit) ?? ex.declared_unit,
       declaredUnitAmount: ex.declared_unit_amount,

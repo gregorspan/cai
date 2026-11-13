@@ -1,0 +1,9 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"id\":1116,\"name\":\"A-J-S d.o.o.\",\"country\":\"SI\",\"sources\":[{\"source_id\":\"zag\",\"url\":\"https://www.zag.si/certifikati-in-soglasja/izdani-certifikati/izdani-certifikati-podrobno/?cert_id=8237\",\"licence\":\"Public register; reuse terms unconfirmed\",\"first_seen\":\"2026-11-12T23:55:42.063512Z\",\"last_seen\":\"2026-11-13T18:22:08.312480Z\",\"presence\":\"active\"},{\"source_id\":\"zag\",\"url\":\"https://www.zag.si/certifikati-in-soglasja/izdani-certifikati/izdani-certifikati-podrobno/?cert_id=8238\",\"licence\":\"Public register; reuse terms unconfirmed\",\"first_seen\":\"2026-11-12T23:55:42.063512Z\",\"last_seen\":\"2026-11-13T18:22:08.312480Z\",\"presence\":\"active\"}],\"document_count\":2,\"product_count\":2}"
+    }
+  ],
+  "isError": false
+}

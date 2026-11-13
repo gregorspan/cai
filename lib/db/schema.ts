@@ -291,6 +291,8 @@ export const epds = pgTable(
     externalId: text('external_id').notNull(),
     productName: text('product_name').notNull(),
     manufacturer: text('manufacturer'),
+    /** Manufacturer's country, uppercase ISO alpha-2 (Quarry company data); null when unknown */
+    manufacturerCountry: varchar('manufacturer_country', { length: 2 }),
     category: text('category'),
     declaredUnit: text('declared_unit').notNull(),
     declaredUnitAmount: num('declared_unit_amount').notNull().default(1),

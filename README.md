@@ -15,7 +15,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Calculation** | kg CO₂e per line item, element type, material and life-cycle stage; total and per m² GFA; top-10 hotspots; excluded lines with reasons | `lib/calc/engine.ts`, `lib/calc/units.ts`, `lib/variants/calc.ts` |
 | **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
-| **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
+| **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set. Slovenian suppliers by default (optionally plus AT, IT, HR, HU), valid EPDs only, A4 transport counted when both EPDs declare it | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 
 ### Calculation rules
@@ -243,6 +243,7 @@ pnpm build
 | `tests/quarry-normalize.test.ts` | Quarry normalizer on the real fixtures |
 | `tests/receipt.test.ts` | canonical JSON, SHA-256/HMAC, verifier tamper test (one changed EPD value + one deleted stage → both reported) |
 | `tests/optimize.test.ts` | greedy swap selection |
+| `tests/optimize-filters.test.ts` | supplier and valid-EPD filters, validity time left, A4-inclusive swap comparison, manufacturer country from Quarry fixtures |
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
 
 ## Demo script (5 steps)

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 type Swap = { lineItemIds: number[]; alternative: { quarryProductId: number | null } };
 
 /**
- * One click: run the optimizer on a variant (20 % target) and save all proposed swaps as a new
+ * One click: run the optimizer on a variant (20 % target, Slovenian suppliers, valid EPDs) and save all proposed swaps as a new
  * variant. The source variant is never changed.
  */
 export function GreenerButton({ variantId, projectId, label = 'Create a lower-carbon version' }: { variantId: number; projectId: number; label?: string }) {
@@ -30,7 +30,7 @@ export function GreenerButton({ variantId, projectId, label = 'Create a lower-ca
       .map((s) => ({ lineItemIds: s.lineItemIds, quarryProductId: s.alternative.quarryProductId! }));
     if (!swaps.length) {
       setStep(null);
-      return setMessage('No functionally equivalent lower-carbon materials were found for the biggest sources.');
+      return setMessage('No functionally equivalent lower-carbon materials from Slovenian suppliers with a valid EPD were found for the biggest sources. Try the optimizer tab to include neighbouring countries.');
     }
     setStep(`Saving ${swaps.length} swap${swaps.length === 1 ? '' : 's'} as a new variant…`);
     const res2 = await fetch(`/api/variants/${variantId}/apply-swaps`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ swaps }) });

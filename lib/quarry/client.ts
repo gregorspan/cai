@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { requireEnv, optionalEnv } from '@/lib/env';
-import { quarrySearchSchema, quarryProductSchema, type QuarrySearch } from './normalize';
+import { quarrySearchSchema, quarryProductSchema, quarryCompanySchema, type QuarryCompany, type QuarrySearch } from './normalize';
 
 /**
  * Quarry MCP client: one connection per server process, 20 s per call, 2 retries.
@@ -19,6 +19,7 @@ type State = {
   lastError: string | null;
   lastErrorAt: number | null;
   productCache: Map<number, { at: number; value: unknown }>;
+  companyCache?: Map<number, { at: number; value: QuarryCompany }>;
 };
 
 const g = globalThis as unknown as { __quarry?: State };
@@ -152,6 +153,16 @@ export async function getProduct(productId: number): Promise<unknown> {
   const value = await callQuarry('get_product', { product_id: productId });
   quarryProductSchema.parse(value);
   state.productCache.set(productId, { at: Date.now(), value });
+  return value;
+}
+
+/** get_company (name, domain, country, counts), cached in-process for an hour. */
+export async function getCompany(companyId: number): Promise<QuarryCompany> {
+  const cache = (state.companyCache ??= new Map());
+  const hit = cache.get(companyId);
+  if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.value;
+  const value = quarryCompanySchema.parse(await callQuarry('get_company', { company_id: companyId }));
+  cache.set(companyId, { at: Date.now(), value });
   return value;
 }
 

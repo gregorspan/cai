@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_PLAUSIBLE_KG_CO2E_PER_KG, type Stage } from '@/lib/calc/engine';
 import { normalizeUnit } from '@/lib/calc/units';
-import { extractStages, type NormalizedEpd } from '@/lib/quarry/normalize';
+import { extractStages, normalizeCountry, type NormalizedEpd } from '@/lib/quarry/normalize';
 
 /**
  * Turns a soda4LCA process dataset (ILCD + EPD extension, `?format=json`) plus its
@@ -368,6 +368,8 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       externalId: soda4lcaExternalId(uuid, version),
       productName: pickLang(info.name?.baseName) ?? uuid,
       manufacturer: pickLang(pub?.referenceToOwnershipOfDataSet?.shortDescription),
+      // ILCD has no company country; the production location is the closest stand-in ("RER", "GLO" → null).
+      manufacturerCountry: normalizeCountry(p.processInformation.geography?.locationOfOperationSupplyOrProduction?.location),
       category,
       declaredUnit,
       declaredUnitAmount: du.amount,

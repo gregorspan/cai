@@ -47,6 +47,8 @@ export type EngineEpd = {
   externalId: string;
   productName: string;
   manufacturer?: string | null;
+  /** uppercase ISO alpha-2 */
+  manufacturerCountry?: string | null;
   documentCode?: string | null;
   declaredUnit: string;
   declaredUnitAmount: number;

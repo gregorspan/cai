@@ -509,6 +509,10 @@ All tools return a single `content[0].text` JSON string (no `structuredContent`)
 - **search_products** → `{ items: [{ id, name, code?, company{id,name,country}, family?, is_family, variants[], categories[{id,label{sl,en}}], description{sl,en}, has_valid_epd, score, sources[{source_id,url,licence,presence,...}] }], next_cursor, no_strong_match }`. No declared unit, density or GWP — those need `get_product`.
 - **get_product** → product fields + `properties[{key,unit,min,max,raw_value,raw_unit,document_id,...}]` + `documents[{ document{ id, type{id}, code, title, company, owner_text, valid_from, valid_until, validity, presence, declared_unit{amount,unit,unit_text,raw_amount,parse_error} }, link_kind, link_status, climate[{ applies_to, origin: "document"|"registry", rows[{ key:"GWP-total", unit, values{ "A1-A3": n, A1, A2, A3, A4, A5, C1..C4, D, or scenario keys like "C4:INC", "D:REC" }, disagrees[], parse_errors[] }] }] }]` + `other_scopes[]`.
 
+- **get_product** documents also carry `document.company{id,name,country}`; country is an uppercase ISO alpha-2 code.
+- **search_companies** → `{ items: [{ id, name, country, sources[] }], next_cursor }` (`search_companies_si.json`).
+- **get_company** → `{ id, name, domain?, country, sources[], document_count, product_count }` (`get_company_27.json`, `get_company_1116.json`; `domain` is absent for 1116).
+
 Observed quirks the normalizer handles:
 
 1. `A1-A3` is sometimes missing while `A1`, `A2`, `A3` are present (product 6421) → summed in code.

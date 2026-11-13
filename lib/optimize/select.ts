@@ -4,10 +4,27 @@ export type SwapOption = {
   groupKey: string; // material group (all lines of one material are swapped together)
   materialText: string;
   lineItemIds: number[];
-  currentKg: number; // A1-A3 of the group with the current EPD
-  current: { externalId: string; productName: string; source: string } | null;
-  alternative: { externalId: string; productName: string; source: string; quarryProductId: number | null; reason: string };
+  /** group kg CO2e with the current EPD, on `basis` */
+  currentKg: number;
+  current: { externalId: string; productName: string; source: string; manufacturer?: string | null; country?: string | null } | null;
+  alternative: {
+    externalId: string;
+    productName: string;
+    source: string;
+    quarryProductId: number | null;
+    reason: string;
+    manufacturer?: string | null;
+    /** uppercase ISO alpha-2 */
+    country?: string | null;
+    validUntil?: string | null;
+    validDaysLeft?: number | null;
+    validityLabel?: string;
+  };
+  /** group kg CO2e with the alternative EPD, on `basis` */
   alternativeKg: number;
+  /** A1-A3, or A1-A3+A4 when both EPDs declare transport (lib/optimize/filters.ts compareSwap) */
+  basis?: 'A1-A3' | 'A1-A3+A4';
+  basisNote?: string;
   costDeltaEur: number | null; // null = price missing
   missingPrices: string[];
 };

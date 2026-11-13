@@ -1,0 +1,9 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"id\":27,\"name\":\"Wienerberger, proizvodnja in prodaja gradbenega materiala, d.o.o.\",\"domain\":\"wienerberger.si\",\"country\":\"SI\",\"sources\":[{\"source_id\":\"zag\",\"url\":\"https://www.zag.si/certifikati-in-soglasja/izdane-okoljske-deklaracije/izdana-okoljska-deklaracija-podrobno/?cert_id=3628\",\"licence\":\"Public register; reuse terms unconfirmed\",\"first_seen\":\"2026-11-12T23:30:00.826413Z\",\"last_seen\":\"2026-11-13T18:22:08.312480Z\",\"presence\":\"active\"},{\"source_id\":\"zag\",\"url\":\"https://www.zag.si/certifikati-in-soglasja/izdane-okoljske-deklaracije/izdana-okoljska-deklaracija-podrobno/?cert_id=3085\",\"licence\":\"Public register; reuse terms unconfirmed\",\"first_seen\":\"2026-11-12T23:30:00.826413Z\",\"last_seen\":\"2026-11-13T18:22:08.312480Z\",\"presence\":\"active\"},{\"source_id\":\"zag\",\"url\":\"https://www.zag.si/certifikati-in-soglasja/izdana-tehnicna-soglasja/izdana-tehnicna-soglasja-podrobno/?cert_id=3718\",\"licence\":\"Public register; reuse terms unconfirmed\",\"first_seen\":\"2026-11-12T23:30:00.826413Z\",\"last_seen\":\"2026-11-13T18:22:08.312480Z\",\"presence\":\"active\"}],\"document_count\":3,\"product_count\":16}"
+    }
+  ],
+  "isError": false
+}

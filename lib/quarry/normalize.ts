@@ -25,8 +25,11 @@ const climateBlock = z.object({
   rows: z.array(climateRow).default([]),
 });
 
+const quarryCompanyRef = z.object({ id: z.number().optional(), name: z.string(), country: z.string().nullish() });
+
 const quarryDocument = z.object({
   id: z.number(),
+  company: quarryCompanyRef.nullish(),
   type: z.object({ id: z.string() }).partial().optional(),
   code: z.string().nullish(),
   title: z.string().nullish(),
@@ -51,7 +54,7 @@ export const quarryProductSchema = z
     id: z.number(),
     name: z.string(),
     code: z.string().nullish(),
-    company: z.object({ id: z.number().optional(), name: z.string(), country: z.string().nullish() }).nullish(),
+    company: quarryCompanyRef.nullish(),
     categories: z.array(z.object({ id: z.string(), label: label.optional() })).default([]),
     description: label.nullish(),
     has_valid_epd: z.boolean().nullish(),
@@ -92,7 +95,7 @@ export const quarrySearchItemSchema = z
     id: z.number(),
     name: z.string(),
     code: z.string().nullish(),
-    company: z.object({ name: z.string(), country: z.string().nullish() }).partial().nullish(),
+    company: z.object({ id: z.number(), name: z.string(), country: z.string().nullish() }).partial().nullish(),
     categories: z.array(z.object({ id: z.string(), label: label.optional() })).default([]),
     description: label.nullish(),
     has_valid_epd: z.boolean().nullish(),
@@ -104,6 +107,47 @@ export const quarrySearchSchema = z.object({
   next_cursor: z.string().nullish(),
   no_strong_match: z.boolean().nullish(),
 });
+/** `get_company` / `search_companies` item (data/fixtures/quarry/get_company_*.json). */
+export const quarryCompanySchema = z
+  .object({
+    id: z.number(),
+    name: z.string(),
+    country: z.string().nullish(),
+    domain: z.string().nullish(),
+    product_count: z.number().nullish(),
+    document_count: z.number().nullish(),
+  })
+  .passthrough();
+export type QuarryCompany = z.infer<typeof quarryCompanySchema>;
+export const quarryCompanySearchSchema = z.object({
+  items: z.array(quarryCompanySchema).default([]),
+  next_cursor: z.string().nullish(),
+});
+
+/**
+ * Normalizes a country to an uppercase ISO 3166 alpha-2 code. Quarry already sends codes ("SI");
+ * anything else (names, blanks, regions such as "EU", "RER", "GLO") is treated as unknown instead of guessed.
+ */
+const NOT_A_COUNTRY = new Set(['EU', 'UN', 'XX', 'ZZ']);
+export function normalizeCountry(raw: string | null | undefined): string | null {
+  const c = (raw ?? '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(c) && !NOT_A_COUNTRY.has(c) ? c : null;
+}
+
+/** Manufacturer country: the product's company, else the EPD document's company. */
+export function manufacturerCountry(
+  product: Pick<QuarryProduct, 'company'>,
+  doc?: { company?: { country?: string | null } | null } | null
+): string | null {
+  return normalizeCountry(product.company?.country) ?? normalizeCountry(doc?.company?.country);
+}
+
+/** Country from a `get_company` answer. */
+export function companyCountry(input: unknown): string | null {
+  const parsed = quarryCompanySchema.safeParse(input);
+  return parsed.success ? normalizeCountry(parsed.data.country) : null;
+}
+
 export type QuarrySearchItem = z.infer<typeof quarrySearchItemSchema>;
 export type QuarrySearch = z.infer<typeof quarrySearchSchema>;
 
@@ -113,6 +157,8 @@ export type NormalizedEpd = {
     externalId: string;
     productName: string;
     manufacturer: string | null;
+    /** uppercase ISO alpha-2, null when unknown */
+    manufacturerCountry: string | null;
     category: string | null;
     declaredUnit: string;
     declaredUnitAmount: number;
@@ -296,7 +342,8 @@ export function normalizeQuarryProduct(input: unknown): NormalizedEpd | null {
       source: 'quarry',
       externalId: `${product.id}:${doc.id}`,
       productName: product.name,
-      manufacturer: product.company?.name ?? doc.owner_text ?? null,
+      manufacturer: product.company?.name ?? doc.company?.name ?? doc.owner_text ?? null,
+      manufacturerCountry: manufacturerCountry(product, doc),
       category: cat ? cat.label?.en ?? cat.id : null,
       declaredUnit,
       declaredUnitAmount,
@@ -333,7 +380,7 @@ export function summarizeCandidate(input: unknown) {
     id: product.id,
     name: product.name,
     manufacturer: product.company?.name ?? null,
-    country: product.company?.country ?? null,
+    country: n?.epd.manufacturerCountry ?? normalizeCountry(product.company?.country),
     category: product.categories.map((c) => c.label?.en ?? c.id).join(', ') || null,
     description: product.description?.en?.slice(0, 240) ?? null,
     declared_unit: n ? `${n.epd.declaredUnitAmount} ${n.epd.declaredUnit}` : null,
