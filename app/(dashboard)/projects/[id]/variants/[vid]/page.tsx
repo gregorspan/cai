@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { currentQualityFlags, todayIso } from '@/lib/epd/quality';
 import { fmtKg, fmtT } from '@/lib/format';
-import { pageTeam, stageGroupData, storeyChartData, variantView } from '@/lib/views';
-import { StageGroupChart, StoreyChart } from '@/components/carbon/charts';
+import { moduleChartData, pageTeam, stageGroupData, storeyChartData, variantView } from '@/lib/views';
+import { ModuleChart, StageGroupChart, StoreyChart } from '@/components/carbon/charts';
+import { BiogenicToggle } from '@/components/carbon/biogenic-toggle';
+import { getIncludeBiogenic } from '@/lib/prefs';
 import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance, type ProvenanceInfo, type ResultStampInfo } from '@/components/carbon/provenance';
 import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
@@ -54,7 +56,8 @@ export default async function VariantPage({
   const sp = await searchParams;
   const tab = sp.tab ?? 'overview';
   const { teamId, ent } = await pageTeam();
-  const v = await variantView(teamId, Number(id), Number(vid), ent.allStages, sp.v ? Number(sp.v) : null);
+  const includeBiogenic = await getIncludeBiogenic();
+  const v = await variantView(teamId, Number(id), Number(vid), ent.allStages, sp.v ? Number(sp.v) : null, includeBiogenic);
   const { result, variant, project } = v;
   const base = `/projects/${project.id}/variants/${variant.id}`;
   // Older versions are addressed with ?v=<number>; the latest is the default URL.
@@ -114,6 +117,7 @@ export default async function VariantPage({
       included: l.included,
       exclusionReason: l.exclusionReason,
       declaredStages: l.declaredStages,
+      biogenicNote: l.biogenicNote,
     };
   });
 
@@ -202,6 +206,15 @@ export default async function VariantPage({
 
       {tab === 'overview' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-2">
+            <BiogenicToggle on={includeBiogenic} />
+            <span className="text-xs text-gray-500">
+              {includeBiogenic
+                ? 'Showing GWP-total (incl. biogenic carbon).'
+                : 'Showing GWP-fossil + GWP-luluc (biogenic carbon excluded) where the EPD declares the split.'}
+              {result.biogenic.linesWithoutSplit > 0 && <> {result.biogenic.linesWithoutSplit} counted lines: biogenic data not available, GWP-total used either way.</>}
+            </span>
+          </div>
           {total !== null && total !== undefined && total > 0 && (
             <div className="rounded-xl border bg-white p-4 text-sm text-gray-700">
               <b className="text-gray-900">In short:</b> making the materials for this design releases about{' '}
@@ -214,7 +227,7 @@ export default async function VariantPage({
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint="Making the materials" />
+            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint={includeBiogenic ? 'Making the materials (GWP-total)' : 'Making the materials (excl. biogenic)'} />
             <StatTile label={<Term k="ac">A–C (declared stages)</Term>} value={ent.allStages ? fmtT(result.totals['A-C_declared']) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint={ent.allStages ? 'Whole life, as far as the EPDs declare it' : 'Studio plan'} />
             <StatTile label={<>Per m² <Term k="gfa" /> (A1–A3)</>} value={fmtKg(result.totals.perM2A1A3, 1)} unit="kg CO₂e/m²" hint={project.gfaM2 ? `${project.gfaM2} m² floor area · for comparing buildings` : 'Set the floor area on the project'} />
             <StatTile label={<Term k="d" align="right">Module D (separate)</Term>} value={ent.allStages ? fmtT(result.totals.D) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint="Recycling credits; never added to the total" />
@@ -252,6 +265,20 @@ export default async function VariantPage({
               </div>
             </section>
           </div>
+
+          <section className="rounded-xl border bg-white p-4">
+            <h2 className="font-medium text-gray-900">By module (A1–A3 … C4, D separate)</h2>
+            <p className="text-xs text-gray-500">
+              Every life-cycle module the EPDs declare. Module D (grey) is reported separately and never added to the total.
+              {includeBiogenic && ' The biogenic part has its own bar: carbon stored in timber shows as uptake in A1–A3 (below zero) and is released again in C3/C4, so wood does not look better than it is.'}
+            </p>
+            <ModuleChart data={moduleChartData(result, ent.allStages)} showBiogenic={includeBiogenic} />
+            {includeBiogenic && ent.allStages && (result.biogenic.uptakeA1A3 !== 0 || result.biogenic.releaseC3C4 !== 0) && (
+              <p className="text-xs text-gray-600">
+                Biogenic carbon: A1–A3 uptake {fmtT(result.biogenic.uptakeA1A3)} t, C3/C4 release {fmtT(result.biogenic.releaseC3C4)} t, net {fmtT(result.biogenic.uptakeA1A3 + result.biogenic.releaseC3C4)} t CO₂e.
+              </p>
+            )}
+          </section>
 
           <section className="rounded-xl border bg-white p-4">
             <h2 className="font-medium text-gray-900">By storey ({ent.allStages ? 'A–C, declared stages' : 'A1–A3'})</h2>
