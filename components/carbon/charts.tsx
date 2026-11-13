@@ -30,6 +30,45 @@ export function StageGroupChart({ data }: { data: StageGroupDatum[] }) {
   );
 }
 
+export type ModuleDatum = { stage: string; value: number; nonBiogenic: number; biogenic: number; isD: boolean };
+
+/**
+ * kg CO₂e per module A1-A3 … C4, plus D (muted: reported, never in the total). With biogenic
+ * carbon included, the biogenic part is its own bar next to the rest, so the A1–A3 uptake
+ * (negative) and its C3/C4 release are shown separately instead of hiding inside the net value.
+ */
+export function ModuleChart({ data, showBiogenic }: { data: ModuleDatum[]; showBiogenic: boolean }) {
+  return (
+    <div className="h-72 w-full" role="img" aria-label="Embodied carbon by life-cycle module">
+      <ResponsiveContainer>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barGap={1} barCategoryGap="18%">
+          <CartesianGrid vertical={false} stroke={GRID} />
+          <XAxis dataKey="stage" tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={{ stroke: GRID }} interval={0} />
+          <YAxis tickFormatter={kg} tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={false} width={56} />
+          <ReferenceLine y={0} stroke="#bdbcb5" />
+          <Tooltip formatter={(v, name) => [`${Math.round(Number(v)).toLocaleString('en-US')} kg CO₂e`, String(name)]} contentStyle={tooltipStyle} cursor={{ fill: '#f4f4f2' }} />
+          {showBiogenic && <Legend wrapperStyle={{ fontSize: 12, color: AXIS_TEXT }} iconType="square" />}
+          {showBiogenic && (
+            <Bar dataKey="nonBiogenic" name="Fossil + land use (GWP-total where no split)" fill={SERIES[0]} maxBarSize={28}>
+              {data.map((d) => <Cell key={d.stage} fill={d.isD ? MUTED : SERIES[0]} />)}
+            </Bar>
+          )}
+          {showBiogenic && (
+            <Bar dataKey="biogenic" name="Biogenic (uptake below 0, release above 0)" fill={SERIES[2]} maxBarSize={28}>
+              {data.map((d) => <Cell key={d.stage} fill={d.isD ? MUTED : SERIES[2]} />)}
+            </Bar>
+          )}
+          {!showBiogenic && (
+            <Bar dataKey="value" name="GWP" maxBarSize={40}>
+              {data.map((d) => <Cell key={d.stage} fill={d.isD ? MUTED : SINGLE} />)}
+            </Bar>
+          )}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export type ComparisonDatum = { group: string } & Record<string, number | string | [number, number]>;
 
 /** Key of the error-bar field for a variant: [below, above] offsets from the bar value (P5–P95). */
