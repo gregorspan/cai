@@ -16,6 +16,9 @@ import { NewVersionForm } from './new-version-form';
 import { cn } from '@/lib/utils';
 import { Term } from '@/components/carbon/term';
 import { ModelViewer, type ViewerElement } from '@/components/carbon/model-viewer';
+import { CompletenessSummaryPanel } from '@/components/carbon/completeness';
+import { assessVariant, siblingTotals } from '@/lib/completeness/load';
+import { CompletenessIssues } from './completeness-panel';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +26,7 @@ const TABS = [
   ['overview', 'Overview', 'How much carbon this design causes and where it comes from.'],
   ['model', '3D model', 'The building in 3D, coloured by how much carbon each element causes. Click an element to see its layers.'],
   ['materials', 'Materials', 'Each material line, the EPD (verified product data) matched to it, and its carbon. Check and correct matches here.'],
+  ['completeness', 'Missing data', 'Missing, incomplete or unreliable data, ranked by how much it could change the GWP, with where to get it.'],
   ['ifc', 'IFC elements', 'The building elements (walls, slabs, windows…) from the 3D model and the material lines they link to.'],
   ['optimize', 'Optimize', 'Let the app suggest lower-carbon alternatives for the biggest sources.'],
   ['receipt', 'Receipt', 'Create a file that proves how every number was calculated, so others can check it.'],
@@ -120,6 +124,16 @@ export default async function VariantPage({
       biogenicNote: l.biogenicNote,
     };
   });
+
+  // Missing data (#23): computed on the fly; the gap to sibling variants is only needed where issues are shown.
+  const assessment = assessVariant({
+    data: v.data,
+    result,
+    elements: v.ifcElements,
+    allStages: ent.allStages,
+    siblingTotalsKg: v.isLatest && (tab === 'overview' || tab === 'completeness') ? await siblingTotals(project.id, variant.id) : [],
+  });
+  const completeness = assessment.summary;
 
   const tabInfo = TABS.find(([key]) => key === tab)?.[2];
   const total = result.totals['A1-A3'];
@@ -224,14 +238,19 @@ export default async function VariantPage({
               {result.coverage.linesIncluded < result.coverage.linesTotal && (
                 <> {result.coverage.linesTotal - result.coverage.linesIncluded} of {result.coverage.linesTotal} material lines are not counted yet, so the total is incomplete; see below.</>
               )}
+              {!completeness.complete && (
+                <> This is <b className="text-gray-900">not a complete building total</b>: {completeness.incompleteReasons.join('; ')}.</>
+              )}
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint={includeBiogenic ? 'Making the materials (GWP-total)' : 'Making the materials (excl. biogenic)'} />
+            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint={`${includeBiogenic ? 'Making the materials (GWP-total)' : 'Making the materials (excl. biogenic)'}${completeness.complete ? '' : ' · partial, see completeness'}`} />
             <StatTile label={<Term k="ac">A–C (declared stages)</Term>} value={ent.allStages ? fmtT(result.totals['A-C_declared']) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint={ent.allStages ? 'Whole life, as far as the EPDs declare it' : 'Studio plan'} />
             <StatTile label={<>Per m² <Term k="gfa" /> (A1–A3)</>} value={fmtKg(result.totals.perM2A1A3, 1)} unit="kg CO₂e/m²" hint={project.gfaM2 ? `${project.gfaM2} m² floor area · for comparing buildings` : 'Set the floor area on the project'} />
             <StatTile label={<Term k="d" align="right">Module D (separate)</Term>} value={ent.allStages ? fmtT(result.totals.D) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint="Recycling credits; never added to the total" />
           </div>
+
+          <CompletenessSummaryPanel s={completeness} href={`${base}?tab=completeness${vq}`} />
 
           {result.excluded.length > 0 && (
             <Banner>
@@ -336,6 +355,13 @@ export default async function VariantPage({
         ) : (
           <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed on the IFC elements tab.</p>
         ))}
+
+      {tab === 'completeness' && (
+        <div className="space-y-4">
+          <CompletenessSummaryPanel s={completeness} />
+          <CompletenessIssues assessment={assessment} variantId={variant.id} materialsHref={`${base}?tab=materials${vq}`} readOnly={!v.isLatest} />
+        </div>
+      )}
 
       {tab === 'materials' && <MaterialsTable rows={rows} variantId={variant.id} readOnly={!v.isLatest} />}
 

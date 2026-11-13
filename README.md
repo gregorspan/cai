@@ -16,6 +16,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
 | **Uncertainty** | Monte Carlo (5,000 seeded runs): median and P5–P95 per variant as error bars, and "X is lower than Y in N % of runs". Ranges by quantity source and EPD data quality, editable in `/settings/uncertainty` | `lib/calc/montecarlo.ts`, `lib/calc/uncertainty.ts` |
+| **Missing data** | Missing, incomplete or unreliable data (no material, quantity, thickness, density, EPD, GWP factor; duplicates; BOQ vs IFC) ranked high/medium/low by possible GWP effect, with lower–upper ranges from reference data or "unknown"; element vs GWP coverage; verified vs assumed GWP; advice and in-app fixes; warnings when gaps could change the variant ranking | `lib/completeness/` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 | **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |
@@ -264,6 +265,7 @@ pnpm build
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
 | `tests/layers.test.ts` | Excel build-up row → layer quantities (LLM mocked), layered IFC wall → area × thickness, per-layer engine totals, per-layer receipt lines |
 | `tests/wholelife.test.ts` | cumulative sums, replacement years and amounts, service-life categories, operational energy with missing factors, crossover year, no-crossover and multiple-crossing cases, LLM number guard |
+| `tests/completeness.test.ts` | missing-data detection (density, thickness, EPD, quantity, units, layers, IFC elements, duplicates), reference ranges, priority rules (unknown impact is never low), completeness summary (element vs GWP coverage), cross-variant warnings, LLM number guard |
 
 ## Demo script (5 steps)
 

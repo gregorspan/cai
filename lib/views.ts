@@ -9,6 +9,8 @@ import { STOREY_GROUPS, aggregateByStorey, elementsByLine, type StoreyRow } from
 import { getEntitlements } from '@/lib/entitlements';
 import { computeForVariant, loadResultLedger, versionsFor } from '@/lib/variants/calc';
 import { quarryStatus } from '@/lib/quarry/client';
+import { assessVariant } from '@/lib/completeness/load';
+import type { CompletenessSummary } from '@/lib/completeness/detect';
 
 export async function pageTeam() {
   const user = await getUser();
@@ -34,6 +36,8 @@ export type VariantSummary = {
   ifcFilename: string | null;
   ifcWarning: string | null;
   result: VariantResult | null;
+  /** Missing-data summary of the latest version (#23); null until the variant is ready */
+  completeness: CompletenessSummary | null;
   /** Engine inputs the result was computed from (for the Monte Carlo ranges, #8) */
   lines: EngineLine[] | null;
   /** Quantity source per line item and layer, which picks the Monte Carlo quantity range */
@@ -45,9 +49,19 @@ export async function projectView(teamId: number, projectId: number, allStages: 
   if (!project) notFound();
   const vs = await db.select().from(variants).where(eq(variants.projectId, projectId)).orderBy(asc(variants.id));
   const summaries: VariantSummary[] = [];
+  const computed = new Map<number, Awaited<ReturnType<typeof computeForVariant>>>();
+  for (const v of vs) if (v.status === 'ready') computed.set(v.id, await computeForVariant(v.id, { allStages, includeBiogenic }));
   for (const v of vs) {
-    const computed = v.status === 'ready' ? await computeForVariant(v.id, { allStages, includeBiogenic }) : null;
+    const c = computed.get(v.id);
+    let completeness: CompletenessSummary | null = null;
+    if (c) {
+      const versionId = c.data.lineRows[0]?.modelVersionId ?? -1;
+      const els = await db.select().from(ifcElements).where(and(eq(ifcElements.variantId, v.id), eq(ifcElements.modelVersionId, versionId)));
+      const siblingTotalsKg = [...computed.entries()].filter(([id]) => id !== v.id).map(([, o]) => o.result.totals['A1-A3']);
+      completeness = assessVariant({ data: c.data, result: c.result, elements: els, allStages, siblingTotalsKg }).summary;
+    }
     summaries.push({
+      completeness,
       id: v.id,
       name: v.name,
       status: v.status,
@@ -55,12 +69,12 @@ export async function projectView(teamId: number, projectId: number, allStages: 
       boqFilename: v.boqFilename,
       ifcFilename: v.ifcFilename,
       ifcWarning: v.ifcWarning,
-      result: computed?.result ?? null,
-      lines: computed?.lines ?? null,
-      quantitySources: computed
+      result: c?.result ?? null,
+      lines: c?.lines ?? null,
+      quantitySources: c
         ? {
-            lines: Object.fromEntries(computed.data.lineRows.map((l) => [l.id, l.source])),
-            layers: Object.fromEntries(computed.data.layerRows.map((l) => [l.id, l.source])),
+            lines: Object.fromEntries(c.data.lineRows.map((l) => [l.id, l.source])),
+            layers: Object.fromEntries(c.data.layerRows.map((l) => [l.id, l.source])),
           }
         : null,
     });
