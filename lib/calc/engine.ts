@@ -8,6 +8,12 @@ import { convert, type CanonicalUnit } from './units';
 export const CALC_VERSION = '1.1.0';
 
 /**
+ * Version of the calculation method (formula + stage rules), stamped on every stored result row.
+ * Bump it whenever the way a stored kg CO₂e is derived changes, so old results stay attributable.
+ */
+export const METHOD_VERSION = 'a1-d/v1';
+
+/**
  * Plausibility guard: no building material has an A1-A3 GWP above this many kg CO₂e per kg
  * (primary aluminium ≈ 16–20). Larger values mean a wrong declared unit in the source data.
  */

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CALC_VERSION, computeVariant, type EngineLine } from '@/lib/calc/engine';
+import { computeVariant, type EngineLine } from '@/lib/calc/engine';
+import { applyLedger, currentResults, planLedger, resultsToStore, type StoredResult } from '@/lib/calc/ledger';
 import { parseBoq } from '@/lib/import/boq';
 import type { ParsedIfcElement } from '@/lib/import/ifc';
 import {
@@ -9,8 +10,6 @@ import {
   lineItemRows,
   nextVersionNumber,
   pickVersion,
-  replaceVersionResults,
-  resultRows,
   sourceFingerprint,
 } from '@/lib/variants/versions';
 import { concreteVariantLines } from './helpers';
@@ -37,7 +36,10 @@ describe('model versions: re-import', () => {
     const v1 = { id: 101, variantId: VARIANT_ID, versionNumber: nextVersionNumber([]), ...sourceFingerprint({ name: 'popis.xlsx', data: boqBytes }) };
     expect(v1.versionNumber).toBe(1);
     const lines1 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: v1.id }, 'excel'), 1);
-    let stored = resultRows(computeVariant(await versionLines(1)).lines, { variantId: VARIANT_ID, modelVersionId: v1.id }, CALC_VERSION);
+    const epdVersion = () => new Date('2026-01-10T08:00:00Z');
+    const now = new Date('2026-01-11T00:00:00Z');
+    const v1Rows = resultsToStore({ variantId: VARIANT_ID, modelVersionId: v1.id }, computeVariant(await versionLines(1)), epdVersion);
+    let stored: StoredResult[] = applyLedger([], planLedger([], v1Rows, v1.id), { nextId: 1, now });
     expect(stored.length).toBeGreaterThan(0);
     const v1Snapshot = structuredClone(stored);
     const v1Total = stored.filter((r) => r.stage === 'A1-A3').reduce((a, r) => a + r.kgCo2e, 0);
@@ -52,14 +54,16 @@ describe('model versions: re-import', () => {
     expect(lines1.every((l) => l.modelVersionId === v1.id)).toBe(true);
     expect(new Set([...lines1, ...lines2].map((l) => l.id)).size).toBe(lines1.length + lines2.length);
 
-    // Recalculating version 2 (twice: idempotent) replaces only version 2's results.
+    // Recalculating version 2 (twice: the second run writes nothing) touches only version 2's results.
     const scope2 = { variantId: VARIANT_ID, modelVersionId: v2.id };
-    const v2Rows = resultRows(computeVariant(await versionLines(1 + lines1.length, 1.1)).lines, scope2, CALC_VERSION);
-    stored = replaceVersionResults(stored, v2.id, v2Rows);
-    stored = replaceVersionResults(stored, v2.id, v2Rows);
+    const v2Rows = resultsToStore(scope2, computeVariant(await versionLines(1 + lines1.length, 1.1)), epdVersion);
+    stored = applyLedger(stored, planLedger(stored, v2Rows, v2.id), { nextId: 1000, now });
+    const second = planLedger(stored, v2Rows, v2.id);
+    expect([second.insert, second.supersede]).toEqual([[], []]);
+    stored = applyLedger(stored, second, { nextId: 2000, now });
 
     expect(stored.filter((r) => r.modelVersionId === v1.id)).toEqual(v1Snapshot);
-    const v2Stored = stored.filter((r) => r.modelVersionId === v2.id);
+    const v2Stored = currentResults(stored, v2.id);
     expect(v2Stored).toHaveLength(v2Rows.length);
     const v2Total = v2Stored.filter((r) => r.stage === 'A1-A3').reduce((a, r) => a + r.kgCo2e, 0);
     expect(v2Total).toBeCloseTo(v1Total * 1.1, 6);

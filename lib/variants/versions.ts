@@ -1,15 +1,16 @@
 /**
  * Model versions (issue #17): pure, DB-free logic. Every import of a variant's source files
  * creates a new `model_versions` row; line items, IFC elements and stored results point at the
- * version they came from, so older versions and their results stay intact. Elements keep their
+ * version they came from, so older versions and their results stay intact. Stored results are
+ * written through the append-only ledger in `lib/calc/ledger.ts`, which supersedes rows only
+ * within the version being recalculated. Elements keep their
  * IFC GlobalId across versions, so a later diff (#13) can join on it.
  */
 import { createHash } from 'node:crypto';
-import type { LineResult } from '@/lib/calc/engine';
 import type { ParsedBoq } from '@/lib/import/boq';
 import type { ParsedIfcElement } from '@/lib/import/ifc';
 import type { QuantitySource } from '@/lib/import/quantity-source';
-import type { LineItem, ModelVersion, Stage } from '@/lib/db/schema';
+import type { LineItem, ModelVersion } from '@/lib/db/schema';
 import { LINK_THRESHOLD, tokenOverlap } from '@/lib/text/similarity';
 
 export type UploadedFile = { name: string; data: Uint8Array };
@@ -127,23 +128,6 @@ export function ifcElementRows(
       linkMethod: link?.method ?? null,
     };
   });
-}
-
-export type ResultRow = Scope & { lineItemId: number; stage: Stage; kgCo2e: number; calcVersion: string };
-
-/** Rows stored in `results` for a computed version (included lines only, one row per stage). */
-export function resultRows(lines: Pick<LineResult, 'lineItemId' | 'included' | 'stages'>[], scope: Scope, calcVersion: string): ResultRow[] {
-  return lines
-    .filter((l) => l.included)
-    .flatMap((l) => l.stages.map((s) => ({ ...scope, lineItemId: l.lineItemId, stage: s.stage, kgCo2e: s.kgCo2e, calcVersion })));
-}
-
-/**
- * Recalculating a version replaces only that version's stored results; other versions keep theirs.
- * Same rule as the `DELETE … WHERE model_version_id = ?` in `recalculateVariant`.
- */
-export function replaceVersionResults<T extends { modelVersionId: number | null }>(stored: T[], modelVersionId: number, fresh: T[]): T[] {
-  return [...stored.filter((r) => r.modelVersionId !== modelVersionId), ...fresh];
 }
 
 /**

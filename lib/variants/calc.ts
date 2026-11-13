@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { ifcElements, lineItems, matches, modelVersions, projects, results, variants, type MatchStatus, type ModelVersion } from '@/lib/db/schema';
-import { CALC_VERSION, computeVariant, type EngineLine, type VariantResult } from '@/lib/calc/engine';
+import { computeVariant, type EngineLine, type VariantResult } from '@/lib/calc/engine';
 import type { CanonicalUnit } from '@/lib/calc/units';
 import { loadEpds, toEngineEpd, type EpdWithStages } from '@/lib/epd/store';
-import { pickVersion, resultRows } from './versions';
+import { planLedger, resultKey, resultsToStore, type StoredResult } from '@/lib/calc/ledger';
+import { pickVersion } from './versions';
 
 /** All versions of a variant, newest first. */
 export async function listVersions(variantId: number): Promise<ModelVersion[]> {
@@ -103,7 +104,8 @@ export async function computeForVariant(variantId: number, opts: { allStages: bo
 
 /**
  * Recomputes the latest version of a variant with all stages, stores conversion results on
- * matches and replaces that version's rows in `results` (older versions keep theirs).
+ * matches and appends changed rows to that version's `results`: the rows they replace are
+ * superseded, never overwritten or deleted. Older versions' rows are not touched.
  * Display-time plan limits are applied separately.
  */
 export async function recalculateVariant(variantId: number): Promise<VariantResult> {
@@ -126,10 +128,33 @@ export async function recalculateVariant(variantId: number): Promise<VariantResu
         })
         .where(eq(matches.id, m.id));
     }
-    // Same rule as replaceVersionResults(): only this version's rows are replaced.
-    await tx.delete(results).where(and(eq(results.variantId, variantId), eq(results.modelVersionId, versionId)));
-    const rows = resultRows(result.lines, { variantId, modelVersionId: versionId }, CALC_VERSION);
-    for (let i = 0; i < rows.length; i += 500) await tx.insert(results).values(rows.slice(i, i + 500));
+    // Append-only, scoped to the latest version: lock the variant so concurrent recalculations
+    // serialise, then insert changed rows and supersede the ones they replace. Stored values are
+    // never changed, and other versions' rows are never read or written here.
+    await tx.select({ id: variants.id }).from(variants).where(eq(variants.id, variantId)).for('update');
+    const stored = await tx
+      .select()
+      .from(results)
+      .where(and(eq(results.variantId, variantId), eq(results.modelVersionId, versionId), eq(results.isCurrent, true)));
+    const next = resultsToStore({ variantId, modelVersionId: versionId }, result, (epdId) => data.epds.get(epdId)?.fetchedAt ?? null);
+    const plan = planLedger(stored as StoredResult[], next, versionId);
+    const now = new Date();
+    // Old rows leave "current" before their replacements arrive (one current row per line and stage).
+    const supersededIds = plan.supersede.map((x) => x.id);
+    if (supersededIds.length)
+      await tx.update(results).set({ isCurrent: false, supersededAt: now }).where(inArray(results.id, supersededIds));
+    const newIds = new Map<string, number>();
+    for (let i = 0; i < plan.insert.length; i += 500) {
+      const ins = await tx
+        .insert(results)
+        .values(plan.insert.slice(i, i + 500).map((r) => ({ ...r, createdAt: now })))
+        .returning({ id: results.id, lineItemId: results.lineItemId, stage: results.stage });
+      for (const r of ins) newIds.set(resultKey(r), r.id);
+    }
+    for (const x of plan.supersede) {
+      const by = x.replacedBy === null ? undefined : newIds.get(x.replacedBy);
+      if (by !== undefined) await tx.update(results).set({ supersededBy: by }).where(eq(results.id, x.id));
+    }
   });
   return result;
 }
@@ -161,4 +186,41 @@ export async function ifcIdsByLine(variantId: number, versionId?: number | null)
     if (!cur.includes(e.globalId)) out.set(e.lineItemId, [...cur, e.globalId]);
   }
   return out;
+}
+
+export type ResultHistoryEntry = Pick<StoredResult, 'id' | 'stage' | 'kgCo2e' | 'calcVersion' | 'methodVersion' | 'epdId' | 'epdVersion' | 'isCurrent' | 'createdAt' | 'supersededAt'>;
+
+/**
+ * Stored results of one model version per line item, newest first. `current` holds only
+ * `is_current` rows (the ones that count); `history` holds every row including superseded ones,
+ * for display. Line items belong to one version, so older versions keep their own ledger.
+ */
+export async function loadResultLedger(variantId: number, modelVersionId: number): Promise<{
+  current: Map<number, ResultHistoryEntry[]>;
+  history: Map<number, ResultHistoryEntry[]>;
+}> {
+  const rows = await db
+    .select({
+      id: results.id,
+      lineItemId: results.lineItemId,
+      stage: results.stage,
+      kgCo2e: results.kgCo2e,
+      calcVersion: results.calcVersion,
+      methodVersion: results.methodVersion,
+      epdId: results.epdId,
+      epdVersion: results.epdVersion,
+      isCurrent: results.isCurrent,
+      createdAt: results.createdAt,
+      supersededAt: results.supersededAt,
+    })
+    .from(results)
+    .where(and(eq(results.variantId, variantId), eq(results.modelVersionId, modelVersionId)))
+    .orderBy(desc(results.createdAt), desc(results.id));
+  const current = new Map<number, ResultHistoryEntry[]>();
+  const history = new Map<number, ResultHistoryEntry[]>();
+  for (const { lineItemId, ...r } of rows) {
+    history.set(lineItemId, [...(history.get(lineItemId) ?? []), r]);
+    if (r.isCurrent) current.set(lineItemId, [...(current.get(lineItemId) ?? []), r]);
+  }
+  return { current, history };
 }

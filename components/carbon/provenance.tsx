@@ -17,7 +17,23 @@ export type ProvenanceInfo = {
   page?: number | null;
   /** Where the quantity came from (display only; never used in the calculation). */
   quantitySource?: QuantitySource | null;
+  /** Stored A1-A3 result for this line: which method computed it and when */
+  stamp?: ResultStampInfo | null;
+  /** Earlier stored A1-A3 results for this line, newest first (superseded, kept for audit) */
+  history?: ResultStampInfo[];
 };
+
+export type ResultStampInfo = {
+  kgCo2e: number;
+  methodVersion: string;
+  calcVersion: string;
+  /** ISO date-time */
+  at: string;
+  /** ISO date-time of the EPD dataset version used */
+  epdVersion: string | null;
+};
+
+const day = (iso: string) => iso.slice(0, 10);
 
 /**
  * Every EPD-derived number shows how it was computed on hover/focus:
@@ -45,6 +61,23 @@ export function Provenance({ value, info, digits = 0 }: { value: number; info: P
           {info.documentCode ? ` (${info.documentCode})` : ''}, stage {info.stage}: {fmtNum(info.gwp, 4)} kg CO₂e per {info.declaredUnitAmount} {info.declaredUnit}
           {info.page ? `, page ${info.page}` : ''}
         </span>
+        {info.stamp && (
+          <span className="mt-1 block text-gray-500">
+            Calculated with method {info.stamp.methodVersion} (engine {info.stamp.calcVersion}) on {day(info.stamp.at)}
+            {info.stamp.epdVersion ? `, EPD data of ${day(info.stamp.epdVersion)}` : ''}.
+          </span>
+        )}
+        {info.history && info.history.length > 0 && (
+          <span className="mt-1 block text-gray-500">
+            Earlier results:
+            {info.history.map((h) => (
+              <span key={h.at + h.kgCo2e} className="block tabular-nums">
+                {day(h.at)}: {fmtKg(h.kgCo2e, 2)} kg CO₂e · method {h.methodVersion}
+                {h.epdVersion ? ` · EPD data of ${day(h.epdVersion)}` : ''}
+              </span>
+            ))}
+          </span>
+        )}
         {info.sourceUrl && (
           <a href={info.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate text-blue-700 underline">
             {info.sourceUrl}
