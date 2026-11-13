@@ -145,11 +145,17 @@ export async function searchProducts(args: SearchProductsArgs): Promise<QuarrySe
 
 const PRODUCT_TTL_MS = 60 * 60 * 1000;
 
+/**
+ * Indicators requested with get_product. `climate` (GWP-total) is always returned; asking for the
+ * split adds an `indicators` block per document with GWP-fossil/-biogenic/-luluc (EN 15804+A2).
+ */
+export const GET_PRODUCT_INDICATORS = ['GWP-total', 'GWP-fossil', 'GWP-biogenic', 'GWP-luluc'];
+
 /** get_product, cached in-process for an hour. Returns the raw (validated) product JSON. */
 export async function getProduct(productId: number): Promise<unknown> {
   const hit = state.productCache.get(productId);
   if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.value;
-  const value = await callQuarry('get_product', { product_id: productId });
+  const value = await callQuarry('get_product', { product_id: productId, indicator: GET_PRODUCT_INDICATORS });
   quarryProductSchema.parse(value);
   state.productCache.set(productId, { at: Date.now(), value });
   return value;

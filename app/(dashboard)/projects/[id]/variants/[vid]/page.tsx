@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { currentQualityFlags, todayIso } from '@/lib/epd/quality';
 import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, stageGroupData, storeyChartData, variantView } from '@/lib/views';
 import { StageGroupChart, StoreyChart } from '@/components/carbon/charts';
@@ -59,6 +60,7 @@ export default async function VariantPage({
   const vq = !v.isLatest && v.version ? `&v=${v.version.versionNumber}` : '';
   const latestNumber = v.versions[0]?.versionNumber ?? null;
 
+  const today = todayIso();
   const rows: MaterialRow[] = result.lines.map((l) => {
     const m = v.data.matchRows.get(l.lineItemId);
     const line = v.data.lineRows.find((x) => x.id === l.lineItemId)!;
@@ -76,7 +78,7 @@ export default async function VariantPage({
       confidence: m?.confidence ?? null,
       reasoning: m?.reasoning ?? null,
       epd: epd
-        ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: epd.qualityFlags, validUntil: epd.validUntil, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage }
+        ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: currentQualityFlags(epd.qualityFlags, epd.validUntil, today), validUntil: epd.validUntil, scheme: epd.scheme, standard: epd.standard, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage }
         : null,
       conversion: l.conversion.note || m?.conversionNote || null,
       factor: l.conversion.factor,

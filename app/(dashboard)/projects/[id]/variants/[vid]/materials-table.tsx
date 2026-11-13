@@ -23,7 +23,7 @@ export type MaterialRow = {
   status: string | null;
   confidence: number | null;
   reasoning: string | null;
-  epd: { id: number; name: string; manufacturer: string | null; url: string | null; code: string | null; flags: string[]; validUntil: string | null; source: string; declared: string; confirmed: boolean; page: number | null } | null;
+  epd: { id: number; name: string; manufacturer: string | null; url: string | null; code: string | null; flags: string[]; validUntil: string | null; scheme: string | null; standard: string | null; source: string; declared: string; confirmed: boolean; page: number | null } | null;
   conversion: string | null;
   factor: number | null;
   a1a3: number | null;
@@ -33,7 +33,7 @@ export type MaterialRow = {
   declaredStages: string[];
 };
 
-type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[] };
+type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; scheme?: string | null; standard?: string | null; quality_flags: string[] };
 
 /** Where an EPD's values come from, shown as a badge wherever EPDs are listed. */
 const SOURCE_LABEL: Record<string, string> = { quarry: 'Quarry', soda4lca: 'soda4LCA', pdf: 'PDF', fallback: 'fallback', cache: 'cache' };
@@ -71,9 +71,11 @@ const FLAG_HELP: Record<string, string> = {
   gwp_implausible: 'The value looks unrealistic for this kind of material; please check it.',
   generic_dataset: 'A generic dataset, not a specific manufacturer\'s product.',
   representative_dataset: 'A representative dataset for a product group.',
-  en15804_a1: 'Older EN 15804+A1 EPD: its single GWP value is used as GWP-total.',
+  en15804_a1: 'Older EN 15804+A1 EPD: a single GWP value with no fossil/biogenic split, used as GWP-total. Prefer an EN 15804+A2 EPD.',
   declared_unit_unsupported: 'The declared unit could not be read; quantities cannot be converted.',
   parse_errors: 'Some values in the source could not be read.',
+  gwp_split_inconsistent: 'The fossil, biogenic and land-use parts do not fit GWP-total (they do not add up, or land use outweighs fossil). GWP-total is still used; check the split before relying on it.',
+  no_gwp_split: 'GWP-total is not split into fossil, biogenic and land-use parts, so biogenic carbon cannot be shown separately.',
 };
 
 const FLAG_LABEL: Record<string, string> = {
@@ -95,7 +97,12 @@ const FLAG_LABEL: Record<string, string> = {
   en15804_a1: 'EN 15804+A1',
   declared_unit_unsupported: 'unit unknown',
   parse_errors: 'parse errors',
+  no_gwp_split: 'no GWP split',
+  gwp_split_inconsistent: 'GWP split suspect',
 };
+
+/** Warnings shown in red: the EPD should not be relied on without checking. */
+const RED_FLAGS = new Set(['expired', 'no_a1a3', 'en15804_a1']);
 
 /** `readOnly`: older model versions show their matches without edit actions. */
 export function MaterialsTable({ rows, readOnly = false }: { rows: MaterialRow[]; readOnly?: boolean }) {
@@ -164,9 +171,10 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
             <>
               {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.epd.name}</a> : <span className="font-medium">{r.epd.name}</span>}
               <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
+              {(r.epd.scheme || r.epd.standard) && <div className="text-gray-500">{[r.epd.scheme, r.epd.standard].filter(Boolean).join(' · ')}</div>}
               <div className="mt-0.5 flex flex-wrap gap-1">
                 <SourceBadge source={r.epd.source} />
-                {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={f === 'expired' || f === 'no_a1a3' ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
+                {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={RED_FLAGS.has(f) ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
                 {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
               </div>
               {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
@@ -234,7 +242,7 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
             <div>
               <div className="font-medium">{it.name}</div>
               <div className="text-gray-500">{it.manufacturer} · per {it.declared_unit} · A1–A3 {fmtNum(it.a1a3_gwp)} · stages {it.stages.join(' ')}{it.valid_until ? ` · valid until ${it.valid_until}` : ''}</div>
-              <div className="flex gap-1"><SourceBadge source={it.source === 'cache' ? it.epd_source ?? 'cache' : it.source} cached={it.source === 'cache'} />{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
+              <div className="flex gap-1"><SourceBadge source={it.source === 'cache' ? it.epd_source ?? 'cache' : it.source} cached={it.source === 'cache'} />{it.standard && <Badge title="EN 15804 version">{it.standard.replace('EN 15804', '')}</Badge>}{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={RED_FLAGS.has(f) ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}</div>
             </div>
             <Button size="sm" onClick={() => onPick(it)}>Use</Button>
           </li>

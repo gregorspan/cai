@@ -298,7 +298,15 @@ export const epds = pgTable(
     validUntil: text('valid_until'),
     sourceUrl: text('source_url'),
     pdfPage: integer('pdf_page'),
+    /** EPD registration number as printed (e.g. "EPD-IES-0011233:002"); this is the EPD number */
     documentCode: text('document_code'),
+    /** Programme operator / scheme that published the EPD (e.g. IBU, EPD Norge, ITB, ZAG, The International EPD System) */
+    scheme: text('scheme'),
+    /** 'EN 15804+A1' | 'EN 15804+A2'; null when the source does not say */
+    standard: varchar('standard', { length: 20 }).$type<EpdStandard>(),
+    referenceYear: integer('reference_year'),
+    /** ISO date YYYY-MM-DD */
+    publicationDate: text('publication_date'),
     qualityFlags: text('quality_flags').array().notNull().default([]),
     /** Team that uploaded a PDF EPD (null for shared Quarry data) */
     teamId: integer('team_id').references(() => teams.id),
@@ -308,6 +316,9 @@ export const epds = pgTable(
   },
   (t) => [uniqueIndex('epds_source_external_uq').on(t.source, t.externalId)]
 );
+
+export const EPD_STANDARDS = ['EN 15804+A1', 'EN 15804+A2'] as const;
+export type EpdStandard = (typeof EPD_STANDARDS)[number];
 
 export const STAGES = [
   'A1-A3', 'A4', 'A5',
@@ -326,6 +337,10 @@ export const epdStageValues = pgTable(
       .references(() => epds.id, { onDelete: 'cascade' }),
     stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
     gwpTotal: num('gwp_total').notNull(),
+    /** EN 15804+A2 split of GWP-total; null when the EPD does not declare it (always for +A1) */
+    gwpFossil: num('gwp_fossil'),
+    gwpBiogenic: num('gwp_biogenic'),
+    gwpLuluc: num('gwp_luluc'),
     pdfPage: integer('pdf_page'),
   },
   (t) => [uniqueIndex('epd_stage_uq').on(t.epdId, t.stage)]

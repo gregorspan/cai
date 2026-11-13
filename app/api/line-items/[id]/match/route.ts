@@ -6,7 +6,7 @@ import { epds, matches, type MatchStatus } from '@/lib/db/schema';
 import { HttpError, handle, parseId, requireLineItem, requireTeam } from '@/lib/auth/team';
 import { getProduct } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
-import { upsertEpd } from '@/lib/epd/store';
+import { upsertNormalizedEpd } from '@/lib/epd/store';
 import { fetchSoda4lcaEpd, parseSoda4lcaExternalId, Soda4lcaUnavailableError } from '@/lib/epd/soda4lca';
 import { recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 
@@ -42,7 +42,7 @@ export const POST = handle(async (req: Request, { params }: { params: Promise<{ 
     case 'choose_quarry': {
       const n = normalizeQuarryProduct(await getProduct(body.quarryProductId));
       if (!n) throw new HttpError(422, 'This Quarry product has no GWP data');
-      epdId = await upsertEpd(n.epd, n.stages);
+      epdId = await upsertNormalizedEpd(n);
       status = 'confirmed';
       reasoning = 'Chosen by user.';
       break;
@@ -53,7 +53,7 @@ export const POST = handle(async (req: Request, { params }: { params: Promise<{ 
         throw e instanceof Soda4lcaUnavailableError ? new HttpError(503, e.message) : e;
       });
       if (!n) throw new HttpError(422, 'This soda4LCA dataset has no GWP data');
-      epdId = await upsertEpd(n.epd, n.stages);
+      epdId = await upsertNormalizedEpd(n);
       status = 'confirmed';
       reasoning = 'Chosen by user (soda4LCA).';
       break;

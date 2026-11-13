@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { MAX_PLAUSIBLE_KG_CO2E_PER_KG, type Stage } from '@/lib/calc/engine';
 import { normalizeUnit } from '@/lib/calc/units';
-import { extractStages, type NormalizedEpd } from '@/lib/quarry/normalize';
+import { extractSplit, extractStages, parseStandard, splitConsistency, type NormalizedEpd } from '@/lib/quarry/normalize';
+import type { EpdStandard } from '@/lib/db/schema';
+import { currentQualityFlags, todayIso } from '@/lib/epd/quality';
 
 /**
  * Turns a soda4LCA process dataset (ILCD + EPD extension, `?format=json`) plus its
@@ -61,7 +63,10 @@ export const soda4lcaProcessSchema = z
           })
           .passthrough(),
         quantitativeReference: z.object({ referenceToReferenceFlow: z.array(z.number()).default([]) }).partial().passthrough().optional(),
-        time: z.object({ dataSetValidUntil: z.number().optional(), referenceYear: z.number().optional() }).passthrough().optional(),
+        time: z
+          .object({ dataSetValidUntil: z.number().optional(), referenceYear: z.number().optional(), other: other.optional() })
+          .passthrough()
+          .optional(),
         geography: z
           .object({ locationOfOperationSupplyOrProduction: z.object({ location: z.string().optional() }).passthrough().optional() })
           .passthrough()
@@ -71,6 +76,11 @@ export const soda4lcaProcessSchema = z
     modellingAndValidation: z
       .object({
         LCIMethodAndAllocation: z.object({ typeOfDataSet: z.string().optional(), other: other.optional() }).passthrough().optional(),
+        complianceDeclarations: z
+          .object({ compliance: z.array(z.object({ referenceToComplianceSystem: ref.optional() }).passthrough()).default([]) })
+          .partial()
+          .passthrough()
+          .optional(),
       })
       .passthrough()
       .optional(),
@@ -81,6 +91,7 @@ export const soda4lcaProcessSchema = z
             dataSetVersion: z.string().optional(),
             registrationNumber: z.string().optional(),
             referenceToOwnershipOfDataSet: ref.optional(),
+            referenceToRegistrationAuthority: ref.optional(),
           })
           .passthrough()
           .optional(),
@@ -219,6 +230,30 @@ export function pickGwpResult(p: Soda4lcaProcess): { result: LciaResult; method:
   return a1 ? { result: a1, method: 'A1' } : null;
 }
 
+/** GWP split indicators (EN 15804+A2), found by name: their UUIDs differ between datasets too. */
+export function pickGwpSplitResults(p: Soda4lcaProcess): { fossil: LciaResult | null; biogenic: LciaResult | null; luluc: LciaResult | null } {
+  const results = p.LCIAResults?.LCIAResult ?? [];
+  const by = (re: RegExp) => results.find((r) => re.test(methodName(r))) ?? null;
+  return { fossil: by(/gwp[-\s]?fossil/i), biogenic: by(/gwp[-\s]?biogenic/i), luluc: by(/gwp[-\s]?luluc/i) };
+}
+
+/** EN 15804 version from the compliance declarations, else from which GWP indicator the dataset uses. */
+export function readStandard(p: Soda4lcaProcess, gwpMethod: 'A1' | 'A2'): EpdStandard {
+  for (const c of p.modellingAndValidation?.complianceDeclarations?.compliance ?? []) {
+    const s = parseStandard(pickLang(c.referenceToComplianceSystem?.shortDescription));
+    if (s) return s;
+  }
+  return gwpMethod === 'A1' ? 'EN 15804+A1' : 'EN 15804+A2';
+}
+
+/** ISO date (UTC) of `publicationDateOfEPD` (epoch ms in the EPD extension). */
+export function readPublicationDate(p: Soda4lcaProcess): string | null {
+  const v = (p.processInformation.time?.other?.anies ?? []).find((a) => a.name === 'publicationDateOfEPD')?.value;
+  const ms = typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : null;
+  if (ms === null || !Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 /** Reads per-module values of one LCIA result; `scenario` becomes `MODULE:scenario` like Quarry keys. */
 export function readModuleValues(r: LciaResult): { values: Record<string, number>; unit: string | null; parseErrors: string[] } {
   const values: Record<string, number> = {};
@@ -305,8 +340,20 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
   const gwp = pickGwpResult(p);
   if (!gwp) return null;
   const { values, unit: gwpUnit, parseErrors } = readModuleValues(gwp.result);
-  const { stages, notes, flags } = extractStages(values);
+  const { stages, keys, notes, flags } = extractStages(values);
   if (Object.keys(stages).length === 0) return null;
+
+  const splitResults = pickGwpSplitResults(p);
+  const splitValues = (r: LciaResult | null) => (r ? readModuleValues(r).values : null);
+  const split =
+    gwp.method === 'A2'
+      ? extractSplit(keys, { fossil: splitValues(splitResults.fossil), biogenic: splitValues(splitResults.biogenic), luluc: splitValues(splitResults.luluc) })
+      : {};
+  const standard = readStandard(p, gwp.method);
+  if (!Object.keys(split).length && gwp.method === 'A2') flags.push('no_gwp_split');
+  const consistency = splitConsistency(stages, split);
+  flags.push(...consistency.flags);
+  notes.push(...consistency.notes);
 
   const info = p.processInformation.dataSetInformation;
   const uuid = info.UUID;
@@ -376,6 +423,10 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       sourceUrl,
       pdfPage: null,
       documentCode: pub?.registrationNumber?.trim() || null,
+      scheme: pickLang(pub?.referenceToRegistrationAuthority?.shortDescription),
+      standard,
+      referenceYear: p.processInformation.time?.referenceYear ?? null,
+      publicationDate: readPublicationDate(p),
       qualityFlags: [...new Set(flags)].sort(),
       rawJson: {
         soda4lca_uuid: uuid,
@@ -385,6 +436,11 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
         gwp_method_name: methodName(gwp.result),
         gwp_unit: gwpUnit,
         gwp_values: values,
+        gwp_split_values: {
+          fossil: splitValues(splitResults.fossil),
+          biogenic: splitValues(splitResults.biogenic),
+          luluc: splitValues(splitResults.luluc),
+        },
         reference_flow: du.exchange?.referenceToFlowDataSet?.refObjectId ?? null,
         location: p.processInformation.geography?.locationOfOperationSupplyOrProduction?.location ?? null,
         data_type: dataType || null,
@@ -392,6 +448,7 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       },
     },
     stages: stages as Partial<Record<Stage, number>>,
+    split,
     notes,
   };
 }
@@ -411,6 +468,8 @@ export function summarizeSoda4lcaCandidate(n: Soda4lcaNormalizedEpd, item?: Soda
     stages: Object.keys(n.stages),
     a1a3_gwp: n.stages['A1-A3'] ?? null,
     valid_until: n.epd.validUntil,
-    quality_flags: n.epd.qualityFlags,
+    scheme: n.epd.scheme,
+    standard: n.epd.standard,
+    quality_flags: currentQualityFlags(n.epd.qualityFlags, n.epd.validUntil, todayIso()),
   };
 }
