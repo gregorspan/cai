@@ -10,6 +10,8 @@ import { upsertNormalizedEpd } from '@/lib/epd/store';
 import { makeQueries, quarryCandidates } from '@/lib/match/matchLineItem';
 import { computeForVariant, recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 import { selectSwaps, type SwapOption } from './select';
+import { allowedCountries, compareGroup, DEFAULT_ORIGIN_FILTER, swapEligibility, type ExclusionReason, type OriginFilter } from './origin';
+import { daysValid, todayIso } from '@/lib/epd/quality';
 
 const MAX_GROUPS = 6;
 
@@ -61,7 +63,10 @@ function groupHotspots(lines: LineResult[], engineLines: EngineLine[]): Group[] 
   return [...groups.values()].sort((a, b) => b.currentKg - a.currentKg).slice(0, MAX_GROUPS);
 }
 
-export async function optimizeVariant(variantId: number, teamId: number, targetPct: number) {
+export async function optimizeVariant(variantId: number, teamId: number, targetPct: number, filter: OriginFilter = DEFAULT_ORIGIN_FILTER) {
+  const today = todayIso();
+  const countries = allowedCountries(filter);
+  const excluded: Record<ExclusionReason, number> = { country: 0, country_unknown: 0, expired: 0, validity_unknown: 0 };
   const { data, result } = await computeForVariant(variantId, { allStages: true });
   const totalKg = result.totals['A1-A3'];
   const groups = groupHotspots(result.lines, data.lines);
@@ -78,7 +83,14 @@ export async function optimizeVariant(variantId: number, teamId: number, targetP
         `Find lower-carbon alternative products with the same function as "${g.current.productName}" (e.g. lower-clinker cement, recycled content, bio-based). Include at least one query for the material itself.`
       );
       const currentProductId = g.current.externalId.split(':')[0];
-      const cands = (await quarryCandidates(queries, 12)).filter((c) => String(c.summary.id) !== currentProductId);
+      const cands = (await quarryCandidates(queries, 12, { countries, validEpd: true }))
+        .filter((c) => String(c.summary.id) !== currentProductId)
+        .filter((c) => {
+          const n = normalizeQuarryProduct(c.raw);
+          const e = swapEligibility({ manufacturerCountry: n?.epd.manufacturerCountry, validUntil: n?.epd.validUntil }, filter, today);
+          if (!e.ok) excluded[e.reason]++;
+          return e.ok;
+        });
       if (!cands.length) continue;
       const verdict = await callTool({
         system: 'You review substitution candidates for a building material. Mark a candidate equivalent only if it can replace the current material in the same element with the same function (structure, insulation, finish…). Do not judge carbon; that is computed elsewhere.',
@@ -96,17 +108,15 @@ export async function optimizeVariant(variantId: number, teamId: number, targetP
         const n = normalizeQuarryProduct(cand.raw);
         if (!n) continue;
         const alt: EngineEpd = { ...n.epd, stages: n.stages };
-        let altKg = 0;
-        let ok = true;
+        const altLines: LineResult[] = [];
         for (const el of g.engineLines) {
           const r = computeLine({ ...el, match: { status: 'confirmed', confidence: 1, epd: alt } });
-          if (!r.included || r.a1a3 === null) {
-            ok = false; // only swaps whose units convert cleanly
-            break;
-          }
-          altKg += r.a1a3;
+          if (!r.included || r.a1a3 === null) break; // only swaps whose units convert cleanly
+          altLines.push(r);
         }
-        if (!ok) continue;
+        if (altLines.length !== g.engineLines.length) continue;
+        const cmp = compareGroup(g.lines, altLines);
+        if (!cmp) continue;
         // Cost delta only when both prices exist (per line unit).
         let cost = 0;
         const missing = new Set<string>();
@@ -121,10 +131,21 @@ export async function optimizeVariant(variantId: number, teamId: number, targetP
           groupKey: g.key,
           materialText: g.materialText,
           lineItemIds: g.lines.map((l) => l.lineItemId),
-          currentKg: g.currentKg,
-          current: { externalId: g.current.externalId, productName: g.current.productName, source: g.current.source },
-          alternative: { externalId: alt.externalId, productName: alt.productName, source: 'quarry', quarryProductId: Number(v.id), reason: v.reason },
-          alternativeKg: altKg,
+          currentKg: cmp.currentKg,
+          current: { externalId: g.current.externalId, productName: g.current.productName, source: g.current.source, manufacturer: g.current.manufacturer ?? null, country: g.current.manufacturerCountry ?? null },
+          alternative: {
+            externalId: alt.externalId,
+            productName: alt.productName,
+            source: 'quarry',
+            quarryProductId: Number(v.id),
+            reason: v.reason,
+            manufacturer: alt.manufacturer ?? null,
+            country: alt.manufacturerCountry ?? null,
+            validUntil: alt.validUntil ?? null,
+            daysValid: daysValid(alt.validUntil, today),
+          },
+          alternativeKg: cmp.alternativeKg,
+          transportCounted: cmp.transportCounted,
           costDeltaEur: missing.size ? null : cost,
           missingPrices: [...missing],
         });
@@ -133,7 +154,7 @@ export async function optimizeVariant(variantId: number, teamId: number, targetP
       errors.push(`${g.materialText}: ${(e as Error).message}`);
     }
   }
-  return { totalKg, targetPct, ...selectSwaps(options, totalKg, targetPct), errors, hotspotGroups: groups.map((g) => ({ material: g.materialText, epd: g.current.productName, kg: g.currentKg })) };
+  return { totalKg, targetPct, filter, today, excluded, ...selectSwaps(options, totalKg, targetPct), errors, hotspotGroups: groups.map((g) => ({ material: g.materialText, epd: g.current.productName, kg: g.currentKg })) };
 }
 
 export const applySwapsSchema = z.object({

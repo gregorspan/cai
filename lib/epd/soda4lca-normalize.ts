@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_PLAUSIBLE_KG_CO2E_PER_KG, type Stage } from '@/lib/calc/engine';
 import { normalizeUnit } from '@/lib/calc/units';
-import { extractSplit, extractStages, parseStandard, splitConsistency, type NormalizedEpd } from '@/lib/quarry/normalize';
+import { countryCode, extractSplit, extractStages, parseStandard, splitConsistency, type NormalizedEpd } from '@/lib/quarry/normalize';
 import type { EpdStandard } from '@/lib/db/schema';
 import { currentQualityFlags, todayIso } from '@/lib/epd/quality';
 
@@ -415,6 +415,8 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       externalId: soda4lcaExternalId(uuid, version),
       productName: pickLang(info.name?.baseName) ?? uuid,
       manufacturer: pickLang(pub?.referenceToOwnershipOfDataSet?.shortDescription),
+      // ILCD has no manufacturer country; the production location is the closest (null for RER, GLO …)
+      manufacturerCountry: countryCode(p.processInformation.geography?.locationOfOperationSupplyOrProduction?.location),
       category,
       declaredUnit,
       declaredUnitAmount: du.amount,

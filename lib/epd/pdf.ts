@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { callTool, type ToolSpec } from '@/lib/ai/llm';
 import { STAGES, type Stage } from '@/lib/calc/engine';
 import { EPD_STANDARDS } from '@/lib/db/schema';
-import { splitConsistency, type GwpSplit } from '@/lib/quarry/normalize';
+import { countryCode, splitConsistency, type GwpSplit } from '@/lib/quarry/normalize';
 import { normalizeUnit } from '@/lib/calc/units';
 import { sha256Hex } from '@/lib/receipt/canonical';
 import { upsertEpd } from './store';
@@ -10,6 +10,7 @@ import { upsertEpd } from './store';
 export const extractEpdSchema = z.object({
   product_name: z.string().min(1),
   manufacturer: z.string().nullable(),
+  manufacturer_country: z.string().nullable(),
   declared_unit: z.string().min(1),
   declared_unit_amount: z.number().positive(),
   density_kg_m3: z.number().positive().nullable(),
@@ -40,6 +41,7 @@ const extractTool: ToolSpec<ExtractedEpd> = {
     properties: {
       product_name: { type: 'string' },
       manufacturer: { type: ['string', 'null'] },
+      manufacturer_country: { type: ['string', 'null'], description: 'Country of the manufacturer as an ISO 3166-1 alpha-2 code (e.g. SI), if stated.' },
       declared_unit: { type: 'string', description: 'Unit of the declared/functional unit, e.g. m3, kg, t, m2, pcs.' },
       declared_unit_amount: { type: 'number', description: 'Amount of the declared unit, e.g. 1 or 1000.' },
       density_kg_m3: { type: ['number', 'null'], description: 'Only if printed in the EPD.' },
@@ -67,7 +69,7 @@ const extractTool: ToolSpec<ExtractedEpd> = {
         },
       },
     },
-    required: ['product_name', 'manufacturer', 'declared_unit', 'declared_unit_amount', 'density_kg_m3', 'valid_until', 'document_code', 'program_operator', 'standard', 'reference_year', 'publication_date', 'stages'],
+    required: ['product_name', 'manufacturer', 'manufacturer_country', 'declared_unit', 'declared_unit_amount', 'density_kg_m3', 'valid_until', 'document_code', 'program_operator', 'standard', 'reference_year', 'publication_date', 'stages'],
     additionalProperties: false,
   },
   schema: extractEpdSchema,
@@ -113,6 +115,7 @@ export async function saveExtractedEpd(ex: ExtractedEpd, pdf: Uint8Array, filena
       externalId: `team${teamId}:${sha256Hex(Buffer.from(pdf).toString('base64')).slice(0, 24)}`,
       productName: ex.product_name,
       manufacturer: ex.manufacturer,
+      manufacturerCountry: countryCode(ex.manufacturer_country),
       category: null,
       declaredUnit: normalizeUnit(ex.declared_unit) ?? ex.declared_unit,
       declaredUnitAmount: ex.declared_unit_amount,
