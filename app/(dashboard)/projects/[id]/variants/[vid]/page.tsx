@@ -4,7 +4,7 @@ import { pageTeam, stageGroupData, variantView } from '@/lib/views';
 import { StageGroupChart } from '@/components/carbon/charts';
 import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance } from '@/components/carbon/provenance';
-import { a1a3Provenance } from '@/components/carbon/provenance-data';
+import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
 import { MaterialsTable, type MaterialRow } from './materials-table';
 import { OptimizePanel } from './optimize-panel';
 import { ReceiptPanel } from './receipt-panel';
@@ -54,6 +54,7 @@ export default async function VariantPage({
       material: l.materialText,
       quantity: l.quantity,
       unit: l.unit,
+      quantitySource: line.source,
       status: m?.status ?? null,
       confidence: m?.confidence ?? null,
       reasoning: m?.reasoning ?? null,
@@ -63,7 +64,7 @@ export default async function VariantPage({
       conversion: l.conversion.note || m?.conversionNote || null,
       factor: l.conversion.factor,
       a1a3: l.a1a3,
-      provenance: a1a3Provenance(l),
+      provenance: withQuantitySource(a1a3Provenance(l), line.source),
       included: l.included,
       exclusionReason: l.exclusionReason,
       declaredStages: l.declaredStages,
@@ -218,7 +219,7 @@ export default async function VariantPage({
                     <Td><div className="font-medium">{h.materialText}</div><div className="text-xs text-gray-500">row {h.rowIndex} · {h.description}</div></Td>
                     <Td className="text-xs">{h.epd?.sourceUrl ? <a href={h.epd.sourceUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{h.epd.productName}</a> : h.epd?.productName}</Td>
                     <Td className="text-right tabular-nums">{fmtKg(h.quantity, 2)} {h.unit}</Td>
-                    <Td className="text-right">{a1a3Provenance(h) ? <Provenance value={h.a1a3!} info={a1a3Provenance(h)!} /> : fmtKg(h.a1a3)}</Td>
+                    <Td className="text-right">{a1a3Provenance(h) ? <Provenance value={h.a1a3!} info={withQuantitySource(a1a3Provenance(h), v.data.lineRows.find((x) => x.id === h.lineItemId)?.source)!} /> : fmtKg(h.a1a3)}</Td>
                     <Td className="text-right tabular-nums">{result.totals['A1-A3'] ? `${(((h.a1a3 ?? 0) / result.totals['A1-A3']) * 100).toFixed(1)}%` : '–'}</Td>
                   </tr>
                 ))}

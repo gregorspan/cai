@@ -8,6 +8,8 @@ import { Badge, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance, type ProvenanceInfo } from '@/components/carbon/provenance';
 import { fmtNum } from '@/lib/format';
 import { Term } from '@/components/carbon/term';
+import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
+import type { QuantitySource } from '@/lib/import/quantity-source';
 
 export type MaterialRow = {
   lineItemId: number;
@@ -17,6 +19,7 @@ export type MaterialRow = {
   material: string;
   quantity: number;
   unit: string;
+  quantitySource: QuantitySource;
   status: string | null;
   confidence: number | null;
   reasoning: string | null;
@@ -122,7 +125,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
       <tr className={r.included ? '' : 'bg-amber-50/40'}>
         <Td className="tabular-nums text-gray-500">{r.rowIndex}<div className="text-[10px]">{r.code}</div></Td>
         <Td><div className="font-medium">{r.material}</div><div className="max-w-xs text-xs text-gray-500">{r.description}</div></Td>
-        <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}</Td>
+        <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}<div className="mt-0.5"><QuantitySourceBadge source={r.quantitySource} /></div></Td>
         <Td>
           <StatusChip status={r.status} />
           {r.confidence !== null && r.status !== 'confirmed' && <div className="mt-0.5 text-xs text-gray-500" title="How sure the AI is that this EPD fits. Below 70 % it needs review.">{(r.confidence * 100).toFixed(0)}% sure</div>}

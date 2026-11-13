@@ -36,7 +36,7 @@ describe('model versions: re-import', () => {
     // Import 1 → version 1.
     const v1 = { id: 101, variantId: VARIANT_ID, versionNumber: nextVersionNumber([]), ...sourceFingerprint({ name: 'popis.xlsx', data: boqBytes }) };
     expect(v1.versionNumber).toBe(1);
-    const lines1 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: v1.id }), 1);
+    const lines1 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: v1.id }, 'excel'), 1);
     let stored = resultRows(computeVariant(await versionLines(1)).lines, { variantId: VARIANT_ID, modelVersionId: v1.id }, CALC_VERSION);
     expect(stored.length).toBeGreaterThan(0);
     const v1Snapshot = structuredClone(stored);
@@ -47,7 +47,7 @@ describe('model versions: re-import', () => {
     const v2 = { id: 102, variantId: VARIANT_ID, versionNumber: nextVersionNumber([v1]), ...sourceFingerprint({ name: 'popis.xlsx', data: revised }) };
     expect(v2.versionNumber).toBe(2);
     expect(v2.sourceFileHash).not.toBe(v1.sourceFileHash);
-    const lines2 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: v2.id }), 1 + lines1.length);
+    const lines2 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: v2.id }, 'excel'), 1 + lines1.length);
     expect(lines2.every((l) => l.modelVersionId === v2.id)).toBe(true);
     expect(lines1.every((l) => l.modelVersionId === v1.id)).toBe(true);
     expect(new Set([...lines1, ...lines2].map((l) => l.id)).size).toBe(lines1.length + lines2.length);
@@ -99,8 +99,8 @@ describe('model versions: GlobalId across versions', () => {
       { id: 201, versionNumber: 1 },
       { id: 202, versionNumber: 2 },
     ];
-    const lines1 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: 201 }), 1);
-    const lines2 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: 202 }), 1001);
+    const lines1 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: 201 }, 'excel'), 1);
+    const lines2 = withIds(lineItemRows(boq, { variantId: VARIANT_ID, modelVersionId: 202 }, 'excel'), 1001);
     // v2 of the model: one element removed, one with a changed volume.
     const els1 = withIds(ifcElementRows([element(kept, 1), element(removed, 2), element(changed, 3)], lines1, { variantId: VARIANT_ID, modelVersionId: 201 }), 1);
     const els2 = withIds(ifcElementRows([element(kept, 1), element(changed, 3.5)], lines2, { variantId: VARIANT_ID, modelVersionId: 202 }), 101);

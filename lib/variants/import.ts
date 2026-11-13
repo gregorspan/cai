@@ -3,6 +3,7 @@ import { db } from '@/lib/db/drizzle';
 import { ifcElements, lineItems, modelVersions, variantModels, variants } from '@/lib/db/schema';
 import { parseBoq, type ColumnMapper } from '@/lib/import/boq';
 import { parseIfc, type ParsedIfcElement } from '@/lib/import/ifc';
+import { inferQuantitySource } from '@/lib/import/quantity-source';
 import { ifcElementRows, lineItemRows, nextVersionNumber, sourceFingerprint, type UploadedFile } from './versions';
 
 export { linkElement, type UploadedFile } from './versions';
@@ -45,7 +46,7 @@ async function writeVersion(
     .returning();
   const scope = { variantId, modelVersionId: version.id };
 
-  const inserted = parsed.boq.items.length ? await tx.insert(lineItems).values(lineItemRows(parsed.boq, scope)).returning() : [];
+  const inserted = parsed.boq.items.length ? await tx.insert(lineItems).values(lineItemRows(parsed.boq, scope, inferQuantitySource({ filename: opts.boq.name }))).returning() : [];
 
   // Keep the model file for the 3D view (only if it parsed into building elements). One per variant: the latest.
   if (opts.ifc && parsed.elements.length) {
