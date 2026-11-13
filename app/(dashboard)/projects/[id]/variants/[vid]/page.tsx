@@ -16,16 +16,17 @@ import { AssistantPanel } from './assistant-panel';
 import { NewVersionForm } from './new-version-form';
 import { cn } from '@/lib/utils';
 import { Term } from '@/components/carbon/term';
-import { ModelViewer, type ViewerElement } from '@/components/carbon/model-viewer';
 import { CompletenessSummaryPanel } from '@/components/carbon/completeness';
 import { assessVariant, siblingTotals } from '@/lib/completeness/load';
 import { CompletenessIssues } from './completeness-panel';
+import { LazyModelViewer } from '@/components/carbon/model-viewer-lazy';
+import { attributeToElements } from '@/lib/heatmap/attribution';
 
 export const dynamic = 'force-dynamic';
 
 const TABS = [
   ['overview', 'Overview', 'How much carbon this design causes and where it comes from.'],
-  ['model', '3D model', 'The building in 3D, coloured by how much carbon each element causes. Click an element to see its layers.'],
+  ['model', '3D', 'The building in 3D, coloured by how much carbon each element causes (a heatmap). Click an element to see its ledger entry.'],
   ['materials', 'Materials', 'Each material line, the EPD (verified product data) matched to it, and its carbon. Check and correct matches here.'],
   ['completeness', 'Missing data', 'Missing, incomplete or unreliable data, ranked by how much it could change the GWP, with where to get it.'],
   ['ifc', 'IFC elements', 'The building elements (walls, slabs, windows…) from the 3D model and the material lines they link to.'],
@@ -142,25 +143,8 @@ export default async function VariantPage({
   const top = result.hotspots[0];
   const topShare = top && total ? ((top.a1a3 ?? 0) / total) * 100 : null;
 
-  const lineById = new Map(result.lines.map((l) => [l.lineItemId, l]));
-  const viewerElements: ViewerElement[] = tab === 'model'
-    ? v.ifcElements.map((e) => {
-        const byGuid = v.data.lineRows.filter((r) => r.ifcGlobalId === e.globalId).map((r) => r.id);
-        const ids = byGuid.length ? byGuid : e.lineItemId ? [e.lineItemId] : [];
-        const layers = ids.flatMap((id) => {
-          const l = lineById.get(id);
-          return l ? [{ lineItemId: id, material: l.materialText, kg: l.a1a3, included: l.included, status: l.effectiveStatus, reason: l.exclusionReason }] : [];
-        });
-        const counted = layers.filter((l) => l.included && l.kg !== null);
-        return {
-          globalId: e.globalId,
-          ifcType: e.ifcType,
-          label: [e.tag, e.name].filter(Boolean).join(' · ') || e.ifcType,
-          kg: counted.length ? counted.reduce((a, l) => a + (l.kg ?? 0), 0) : null,
-          layers,
-        };
-      })
-    : [];
+  // Per-element carbon for the 3D heatmap (#9): counted lines split over their elements (lib/heatmap).
+  const heat = tab === 'model' && v.isLatest ? attributeToElements(result.lines, v.data.lineRows, v.ifcElements) : null;
 
   const lineName = new Map(result.lines.map((l) => [l.lineItemId, `${l.materialText} · ${l.description}`]));
 
@@ -353,7 +337,14 @@ export default async function VariantPage({
 
       {tab === 'model' &&
         (v.isLatest ? (
-          <ModelViewer variantId={variant.id} elements={viewerElements} hasModel={!!v.modelFilename} />
+          <LazyModelViewer
+            variantId={variant.id}
+            hasModel={!!v.modelFilename}
+            elements={heat?.elements ?? []}
+            notInModel={heat?.notInModel ?? { lines: 0, a1a3: 0, ac: 0 }}
+            allStages={ent.allStages}
+            includeBiogenic={includeBiogenic}
+          />
         ) : (
           <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed on the IFC elements tab.</p>
         ))}
