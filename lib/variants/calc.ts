@@ -129,8 +129,10 @@ export async function computeForVariant(variantId: number, opts: { allStages: bo
     .innerJoin(projects, eq(projects.id, variants.projectId))
     .where(eq(variants.id, variantId));
   const data = await loadVariantData(variantId, opts.versionId);
-  const result = computeVariant(limitStages(data.lines, opts.allStages), { gfaM2: row?.gfa ?? null, includeBiogenic: opts.includeBiogenic ?? true });
-  return { data, result };
+  // `lines` are the engine inputs after the plan's stage limit (what `result` was computed from).
+  const lines = limitStages(data.lines, opts.allStages);
+  const result = computeVariant(lines, { gfaM2: row?.gfa ?? null, includeBiogenic: opts.includeBiogenic ?? true });
+  return { data, result, lines };
 }
 
 /**

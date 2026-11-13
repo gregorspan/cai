@@ -15,6 +15,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Calculation** | kg CO₂e per line item, element type, material and life-cycle stage; total and per m² GFA; top-10 hotspots; excluded lines with reasons | `lib/calc/engine.ts`, `lib/calc/units.ts`, `lib/variants/calc.ts` |
 | **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
+| **Uncertainty** | Monte Carlo (5,000 seeded runs): median and P5–P95 per variant as error bars, and "X is lower than Y in N % of runs". Ranges by quantity source and EPD data quality, editable in `/settings/uncertainty` | `lib/calc/montecarlo.ts`, `lib/calc/uncertainty.ts` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 | **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |

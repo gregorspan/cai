@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { STAGE_GROUPS } from '@/lib/calc/engine';
 import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, projectView } from '@/lib/views';
@@ -9,6 +10,7 @@ import { AddVariantForm } from './add-variant-form';
 import { MatchRunner } from './match-runner';
 import { ProjectSettings } from './project-settings';
 import { RecommendationCard } from './recommendation';
+import { UncertaintyComparison } from './uncertainty';
 import { recommend } from '@/lib/recommend';
 import { BiogenicToggle } from '@/components/carbon/biogenic-toggle';
 import { getIncludeBiogenic } from '@/lib/prefs';
@@ -115,7 +117,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <p className="text-xs text-gray-500">Each group of bars is one phase of the building&apos;s life; each colour is one variant. Shorter bars mean less carbon.</p>
           <div className="mt-2"><BiogenicToggle on={includeBiogenic} /></div>
           {!ent.allStages && <Banner tone="blue">Free plan: only A1–A3 is shown. Studio shows A4–C4 and D.</Banner>}
-          <ComparisonChart data={chartData} variants={ready.map((v) => v.name)} />
+          <Suspense fallback={<ComparisonChart data={chartData} variants={ready.map((v) => v.name)} />}>
+            <UncertaintyComparison variants={ready.map((v) => ({ id: v.id, name: v.name, lines: v.lines!, quantitySources: v.quantitySources }))} groups={groups} allStages={ent.allStages} />
+          </Suspense>
           {ready.length > 4 && <p className="text-xs text-gray-500">The chart shows the first 4 variants; the table lists all.</p>}
         </section>
       )}
