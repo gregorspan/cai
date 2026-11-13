@@ -1,0 +1,429 @@
+{
+  "startIndex": 0,
+  "pageSize": 10,
+  "totalCount": 905,
+  "data": [
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Bet 40 (C28/35) Ready-mix Concrete",
+      "uuid": "6738d810-61a2-4b77-8f56-08d9fb553f52",
+      "version": "08.01.006",
+      "geo": "IL",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Readymix Industries (Israel) Ltd",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0005718:003 (S-P-05718)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Bet 50 (C35-45) Ready-mix Concrete",
+      "uuid": "d3ab8987-266f-4d67-980e-08db25ed179a",
+      "version": "13.00.025",
+      "geo": "IL",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Readymix Industries (Israel) Ltd",
+      "subType": "specific dataset",
+      "regNo": "EPD-IES-0008923:002 (S-P-08923)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Bet30 (C21/26) Ready-mix Concrete",
+      "uuid": "206b7d83-65e9-40cc-8f5a-08d9fb553f52",
+      "version": "08.01.007",
+      "geo": "IL",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Readymix Industries (Israel) Ltd",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0005720:003 (S-P-05720)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Bet60 (C42/53) Ready-mix Concrete",
+      "uuid": "38df52bb-5546-4a75-980f-08db25ed179a",
+      "version": "13.00.026",
+      "geo": "IL",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Readymix Industries (Israel) Ltd",
+      "subType": "specific dataset",
+      "regNo": "EPD-IES-0008924:002 (S-P-08924)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "BGreen Ready-mix concrete 32MPa PL3210E65",
+      "uuid": "c35b802f-f1b8-494f-19c6-08dd6676faf1",
+      "version": "07.02.004",
+      "geo": "AU",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ADBRI",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "ae9fac17-61c1-4776-947a-0fc2865954ff",
+          "name": "ecoinvent 3.0 database"
+        }
+      ],
+      "regNo": "EPD-IES-0020971:003",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "BGreen Ready-mix Concrete 40MPA BG4020E80",
+      "uuid": "66559496-f4c8-4173-ad9e-08dd4969b448",
+      "version": "07.03.004",
+      "geo": "AU",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ADBRI",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "ae9fac17-61c1-4776-947a-0fc2865954ff",
+          "name": "ecoinvent 3.0 database"
+        }
+      ],
+      "regNo": "EPD-IES-0019767:003",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "BGreen Ready-mix concrete 40MPa TR4014E80",
+      "uuid": "a7f25986-42c5-4f57-19c5-08dd6676faf1",
+      "version": "07.02.004",
+      "geo": "AU",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ADBRI",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "ae9fac17-61c1-4776-947a-0fc2865954ff",
+          "name": "ecoinvent 3.0 database"
+        }
+      ],
+      "regNo": "EPD-IES-0020970:003",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "BGreen Ready-mix concrete 50MPA BG5020E80",
+      "uuid": "e7e1a4e6-8e00-4bbc-ad9f-08dd4969b448",
+      "version": "07.02.004",
+      "geo": "AU",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ADBRI",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "ae9fac17-61c1-4776-947a-0fc2865954ff",
+          "name": "ecoinvent 3.0 database"
+        }
+      ],
+      "regNo": "EPD-IES-0019768:003",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "C12/15 - CEM III ready-mixed concrete",
+      "uuid": "91943d42-0064-4bc7-7347-08de6878b7e9",
+      "version": "07.01.002",
+      "geo": "HU",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2031,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        },
+        {
+          "name": "ISO 21930",
+          "uuid": "9c1e8451-2321-4498-b459-b6568b6b6547"
+        }
+      ],
+      "owner": "Duna-Dráva Cement Ltd.",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "28d74cc0-db8b-4d7e-bc44-5f6d56ce0c4a",
+          "name": "GaBi database (general)"
+        },
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        }
+      ],
+      "regNo": "EPD-IES-0028617:001",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "C28/35 CEM I ready-mixed concrete UK sector EPD",
+      "uuid": "43b57b61-b007-423e-4aac-08dbd56cc074",
+      "version": "07.01.007",
+      "geo": "GB",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2024,
+      "validUntil": 2029,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Mineral Products Association",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "0f4c65c0-6210-450f-b886-82bf8dd5ace9",
+          "name": "ecoinvent 3.8 database"
+        }
+      ],
+      "regNo": "EPD-IES-0011233:002 (S-P-11233)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    }
+  ]
+}

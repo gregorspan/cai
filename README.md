@@ -66,7 +66,7 @@ lib/
   import/     BOQ parser (xlsx), IFC parser (web-ifc), LLM column-mapping fallback
   quarry/     MCP client (20 s timeout, 2 retries, SSE fallback) + response normalizer
   match/      per-line AI matching + batched runner
-  epd/        EPD storage, PDF extraction
+  epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
   entitlements.ts   Free vs Studio limits (single source of truth)
@@ -120,6 +120,7 @@ Then add the CarbonArchitect variables to `.env`:
 | `GEMINI_RPM` | no | requests per minute per server process (free tier: 5–10); `0` = no limit. 429s are retried after the server's suggested delay; daily-quota errors fail fast |
 | `QUARRY_MCP_URL` | yes | Quarry MCP endpoint (hackathon: `https://quarry.ex.priot.si/mcp`) |
 | `QUARRY_MCP_TOKEN` | no | Bearer token, if your Quarry server needs one |
+| `SODA4LCA_BASE_URL` | no | soda4LCA node for the EPD fallback after Quarry, e.g. `https://oekobaudat.de/OEKOBAU.DAT/resource` or `https://data.environdec.com/resource`. Unset = no soda4LCA step |
 | `RECEIPT_HMAC_SECRET` | yes | ≥ 32 characters; signs receipts (`openssl rand -hex 32`) |
 | `STRIPE_PRICE_STUDIO_MONTHLY` | yes | Studio subscription price id, `price_…` |
 | `STRIPE_PRICE_VERIFICATION` | yes | one-time Verification price id, `price_…` |
@@ -184,7 +185,18 @@ QUARRY_MCP_URL=... QUARRY_MCP_TOKEN=... npx tsx scripts/quarry-probe.mts tools
 
 All tools and their input schemas: [`docs/QUARRY_TOOLS.md`](docs/QUARRY_TOOLS.md). Real responses used by the normalizer tests: `data/fixtures/quarry/`.
 
-**Offline behaviour:** if Quarry is unreachable, the app uses the EPDs already cached in the `epds` table and shows a "Quarry offline, using cached data" banner. GWP values are never invented. A line without an EPD stays `no_match`, is excluded from totals and is listed visibly.
+**Offline behaviour:** EPD sources are tried in the order **Quarry → soda4LCA → local cache**. If Quarry is unreachable or finds nothing, and `SODA4LCA_BASE_URL` is set, the app searches that soda4LCA node (`lib/epd/soda4lca.ts`). If Quarry is unreachable and soda4LCA gives nothing, it uses the EPDs already cached in the `epds` table and shows a "Quarry offline, using cached data" banner. The materials table and the "Change EPD" search show each EPD's source (Quarry, soda4LCA, PDF, cached). GWP values are never invented. A line without an EPD stays `no_match`, is excluded from totals and is listed visibly.
+
+## soda4LCA fallback
+
+`lib/epd/soda4lca.ts` uses the public soda4LCA REST API (`GET /processes?search=true&name=…&format=json`, `GET /processes/{uuid}?version=…&format=json`, `GET /flows/{uuid}?format=json`). It sends no auth and only an `Accept` header, with a 20 s timeout, 1 retry and a 1 h in-process cache. `lib/epd/soda4lca-normalize.ts` maps the ILCD + EPD-extension dataset to the same `epds` + `epd_stage_values` shape as Quarry, with `source = 'soda4lca'` and `external_id = <uuid>:<version>`.
+
+```bash
+SODA4LCA_BASE_URL=https://data.environdec.com/resource npx tsx scripts/soda4lca-probe.mts search "ready-mix concrete"
+SODA4LCA_BASE_URL=... npx tsx scripts/soda4lca-probe.mts process <uuid> <version> data/fixtures/soda4lca/process_<uuid>.json
+```
+
+Real responses used by the normalizer tests: `data/fixtures/soda4lca/`. The probe replaces person contacts (data generator, verifier) with `[redacted contact]` before writing.
 
 ## Plans (Stripe test mode)
 

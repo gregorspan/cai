@@ -1,0 +1,111 @@
+{
+  "flowInformation": {
+    "dataSetInformation": {
+      "UUID": "b76fed91-091e-4ea8-8e03-566375edaa3a",
+      "name": {
+        "baseName": [
+          {
+            "value": "ready-mixed concrete",
+            "lang": "en"
+          }
+        ]
+      },
+      "other": {
+        "anies": [
+          {
+            "Material": [
+              {
+                "BulkDetails": {
+                  "Name": {
+                    "value": "Material"
+                  },
+                  "PropertyData": [
+                    {
+                      "Data": {
+                        "value": "2283.00000",
+                        "format": "float"
+                      },
+                      "property": "7e7624b8-2506-4753-824e-39d6faa548e2"
+                    }
+                  ]
+                }
+              }
+            ],
+            "Metadata": {
+              "PropertyDetails": [
+                {
+                  "id": "7e7624b8-2506-4753-824e-39d6faa548e2",
+                  "Name": {
+                    "value": "gross density"
+                  },
+                  "Units": {
+                    "Unit": [
+                      {
+                        "Name": "kg/m^3"
+                      }
+                    ],
+                    "name": "kg/m^3",
+                    "description": "Volumetric mass density"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "quantitativeReference": {
+      "referenceToReferenceFlowProperty": 0
+    }
+  },
+  "modellingAndValidation": {
+    "LCIMethod": {
+      "typeOfDataSet": "Product flow"
+    }
+  },
+  "administrativeInformation": {
+    "dataEntryBy": {
+      "timeStamp": 1770726871113
+    },
+    "publicationAndOwnership": {
+      "dataSetVersion": "00.01.000"
+    }
+  },
+  "flowProperties": {
+    "flowProperty": [
+      {
+        "referenceToFlowPropertyDataSet": {
+          "shortDescription": [
+            {
+              "value": "Volume",
+              "lang": "en"
+            }
+          ],
+          "type": "flow property data set",
+          "refObjectId": "93a60a56-a3c8-22da-a746-0800200c9a66",
+          "version": "03.00.000",
+          "uri": "../flowproperties/93a60a56-a3c8-22da-a746-0800200c9a66.xml"
+        },
+        "meanValue": 1,
+        "dataSetInternalID": 0
+      },
+      {
+        "referenceToFlowPropertyDataSet": {
+          "shortDescription": [
+            {
+              "value": "Mass",
+              "lang": "en"
+            }
+          ],
+          "type": "flow property data set",
+          "refObjectId": "93a60a56-a3c8-11da-a746-0800200b9a66",
+          "version": "03.03.000",
+          "uri": "../flowproperties/93a60a56-a3c8-11da-a746-0800200b9a66.xml"
+        },
+        "meanValue": 2283,
+        "dataSetInternalID": 1
+      }
+    ]
+  },
+  "version": "1.1"
+}

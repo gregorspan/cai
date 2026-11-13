@@ -17,6 +17,7 @@ const schema = z.object({
   GEMINI_RPM: z.string().regex(/^\d+$/, 'must be a whole number of requests per minute').optional(),
   QUARRY_MCP_URL: z.string().url('must be the Quarry MCP URL'),
   QUARRY_MCP_TOKEN: z.string().optional(),
+  SODA4LCA_BASE_URL: z.string().url('must be a soda4LCA resource URL, e.g. https://oekobaudat.de/OEKOBAU.DAT/resource').optional(),
   RECEIPT_HMAC_SECRET: z.string().min(32, 'must be a long random string (≥ 32 chars)'),
   STRIPE_PRICE_STUDIO_MONTHLY: z.string().startsWith('price_', 'must be a Stripe price id (price_…)'),
   STRIPE_PRICE_VERIFICATION: z.string().startsWith('price_', 'must be a Stripe price id (price_…)'),

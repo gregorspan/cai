@@ -1,0 +1,451 @@
+{
+  "startIndex": 0,
+  "pageSize": 10,
+  "totalCount": 32,
+  "data": [
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "CA-50 Reinforcing Steel Rebar - Bars and Coils – AVB (Aço Verde do Brasil)",
+      "uuid": "cd046777-9a1e-430c-352e-08debfeadb13",
+      "version": "11.01.004",
+      "geo": "BR",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2031,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Aço Verde Brasil SA",
+      "subType": "representative dataset",
+      "dataSources": [
+        {
+          "uuid": "28d74cc0-db8b-4d7e-bc44-5f6d56ce0c4a",
+          "name": "GaBi database (general)"
+        },
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "db59e0c6-db9a-4d9a-8637-67b8ed42415c",
+          "name": "ecoinvent 3.4 database"
+        }
+      ],
+      "regNo": "EPD-IES-0032318:002",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "CA-60 Reinforcing Steel Rebar - Bars and Coils – AVB (Aço Verde do Brasil)",
+      "uuid": "53129452-646f-4fdb-e8a5-08debfeb8ed9",
+      "version": "08.01.003",
+      "geo": "BR",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2031,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Aço Verde Brasil SA",
+      "subType": "average dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "28d74cc0-db8b-4d7e-bc44-5f6d56ce0c4a",
+          "name": "GaBi database (general)"
+        },
+        {
+          "uuid": "db59e0c6-db9a-4d9a-8637-67b8ed42415c",
+          "name": "ecoinvent 3.4 database"
+        }
+      ],
+      "regNo": "EPD-IES-0032319:002",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Concrete Reinforcing Steel Mesh Products",
+      "uuid": "f5c3ffa5-4589-4e79-0f04-08dbf049e6f6",
+      "version": "07.01.006",
+      "geo": "RER",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2024,
+      "validUntil": 2029,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ACEROS PARA LA CONSTRUCCIÓN S.A. (ACECSA - GRUPO CELSA)",
+      "subType": "average dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "e2034c8f-9d74-46f2-8fce-1f0c5c5cebeb",
+          "name": "ecoinvent 3.9.1 database"
+        }
+      ],
+      "regNo": "EPD-IES-0011654:002 (S-P-11654)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Cut and bent reinforcing steel bars",
+      "uuid": "e73351c2-062f-4662-74a1-08d9608a5f0c",
+      "version": "07.01.010",
+      "geo": "SE",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2021,
+      "validUntil": 2026,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "BE Group",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "766b9973-5ee8-48a2-8098-72c8e20b369f",
+          "name": "ecoinvent 3.6 database"
+        }
+      ],
+      "regNo": "EPD-IES-0004449:002 (S-P-04449)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "CUTTING AND SHAPING OF STEEL FOR REINFORCING CONCRETE",
+      "uuid": "d4778b4f-3adc-43b5-d4c0-08dd39315c5a",
+      "version": "08.01.005",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Presider S.p.A.",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0018707:001",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Fabricated steel reinforcing bars manufactured by DIACO",
+      "uuid": "c59efc64-b206-4755-9817-08de3c1fc75f",
+      "version": "07.02.003",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2031,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "DIACO",
+      "subType": "average dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0027652:002",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Hot rolled wire rod and reinforcing steel products",
+      "uuid": "8fc9d6be-b1f6-4e66-d013-08dabd8a4c82",
+      "version": "07.01.003",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2022,
+      "validUntil": 2027,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Celsa Steel UK",
+      "subType": "representative dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        }
+      ],
+      "regNo": "EPD-IES-0007496:004 (S-P-07496)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Hot rolled wire rod and reinforcing steel products. (100% Renewable Electricity)",
+      "uuid": "030c2e30-bb00-4a6b-d015-08dabd8a4c82",
+      "version": "07.00.021",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2022,
+      "validUntil": 2027,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Celsa Steel UK",
+      "subType": "representative dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "0f4c65c0-6210-450f-b886-82bf8dd5ace9",
+          "name": "ecoinvent 3.8 database"
+        }
+      ],
+      "regNo": "EPD-IES-0007498:002 (S-P-07498)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "Hot-rolled stainless steel reinforcing bar",
+      "uuid": "9b42ffca-571d-4baf-1d86-08d91f9c93aa",
+      "version": "07.01.002",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2026,
+      "validUntil": 2031,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.1)",
+          "uuid": "d4aa3ec7-b1d7-4a4a-a6cb-37af88dcc902"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "ROLDAN S.A.",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0003902:002 (S-P-03902)",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    },
+    {
+      "languages": [
+        "en"
+      ],
+      "name": "PRE-ASSEMBLED OF STEEL FOR REINFORCING CONCRETE",
+      "uuid": "db16e670-4bcc-49c5-d4bf-08dd39315c5a",
+      "version": "07.01.004",
+      "geo": "GLO",
+      "classific": "Construction products, Infrastructure & buildings",
+      "classificId": "0",
+      "classificSystem": "The International EPD System",
+      "type": "EPD",
+      "refYear": 2025,
+      "validUntil": 2030,
+      "compliance": [
+        {
+          "name": "EN 15804+A2 (EF 3.0)",
+          "uuid": "c0016b33-8cf7-415c-ac6e-deba0d21440d"
+        },
+        {
+          "name": "ISO 14025",
+          "uuid": "4f2eb655-6e44-4874-a95a-e28f5442cd4d"
+        }
+      ],
+      "owner": "Presider S.p.A.",
+      "subType": "specific dataset",
+      "dataSources": [
+        {
+          "uuid": "b497a91f-e14b-4b69-8f28-f50eb1576766",
+          "name": "ecoinvent database (general)"
+        },
+        {
+          "uuid": "6edab576-5247-472f-a2f4-0cb84561ca8b",
+          "name": "ecoinvent 3.10 database"
+        }
+      ],
+      "regNo": "EPD-IES-0018706:001",
+      "regAuthority": {
+        "uuid": "5e09bd06-11a1-4292-a56b-47898ad6a691",
+        "name": "The International EPD System"
+      },
+      "nodeid": "ENVIRONDEC",
+      "dsType": "Process"
+    }
+  ]
+}

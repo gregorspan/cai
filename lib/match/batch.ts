@@ -16,6 +16,8 @@ export type BatchProgress = {
   processed: { material: string; status: string; confidence: number; fromCache: boolean }[];
   errors: { material: string; error: string }[];
   quarryOffline: boolean;
+  /** At least one material in this batch was matched against soda4LCA. */
+  usedSoda4lca: boolean;
   done: boolean;
 };
 
@@ -28,11 +30,13 @@ export async function runMatchBatch(variantId: number, variantName: string, team
   const processed: BatchProgress['processed'] = [];
   const errors: BatchProgress['errors'] = [];
   let quarryOffline = false;
+  let usedSoda4lca = false;
   await Promise.all(
     batch.map(async (g) => {
       try {
         const m = await matchMaterial(contextFor(g.items[0], variantName, teamId));
         quarryOffline ||= m.offline;
+        usedSoda4lca ||= m.epdSource === 'soda4lca';
         await saveMatch(g.items.map((i) => i.id), m);
         processed.push({ material: g.items[0].materialText, status: m.status, confidence: m.confidence, fromCache: m.fromCache });
       } catch (e) {
@@ -64,6 +68,7 @@ export async function runMatchBatch(variantId: number, variantName: string, team
     processed,
     errors,
     quarryOffline: quarryOffline || quarryStatus().online === false,
+    usedSoda4lca,
     done,
   };
 }
