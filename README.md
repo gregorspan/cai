@@ -17,6 +17,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
+| **Whole-life comparison** | Cumulative carbon per year over 20/30/50/60 or custom years: embodied + annual operational energy (entered per variant) + replacements by service life + end of life. Break-even year, savings, contributions, included/excluded modules and an AI explanation of the computed result | `lib/calc/wholelife.ts`, `lib/calc/wholelife-config.ts`, `app/(dashboard)/projects/[id]/whole-life` |
 
 ### Calculation rules
 
@@ -247,6 +248,7 @@ pnpm build
 | `tests/optimize.test.ts` | greedy swap selection |
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
 | `tests/layers.test.ts` | Excel build-up row → layer quantities (LLM mocked), layered IFC wall → area × thickness, per-layer engine totals, per-layer receipt lines |
+| `tests/wholelife.test.ts` | cumulative sums, replacement years and amounts, service-life categories, operational energy with missing factors, crossover year, no-crossover and multiple-crossing cases, LLM number guard |
 
 ## Demo script (5 steps)
 

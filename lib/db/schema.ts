@@ -493,6 +493,27 @@ export const variantModels = pgTable('variant_models', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
+/**
+ * Annual delivered energy of a variant for the whole-life comparison (#16), one row per end use
+ * and carrier. Entered by the user (IFC data cannot give energy use). `factor_kg_per_kwh` overrides
+ * the default in `lib/calc/wholelife-config.ts`; null = use the default.
+ */
+export const variantEnergy = pgTable(
+  'variant_energy',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    endUse: varchar('end_use', { length: 20 }).notNull(),
+    carrier: varchar('carrier', { length: 30 }).notNull(),
+    kwhPerYear: num('kwh_per_year').notNull(),
+    factorKgPerKwh: num('factor_kg_per_kwh'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('variant_energy_uq').on(t.variantId, t.endUse, t.carrier)]
+);
+
 export type Project = typeof projects.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type ModelVersion = typeof modelVersions.$inferSelect;
@@ -507,3 +528,4 @@ export type EpdStageValue = typeof epdStageValues.$inferSelect;
 export type Match = typeof matches.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
 export type ResultRow = typeof results.$inferSelect;
+export type VariantEnergy = typeof variantEnergy.$inferSelect;
