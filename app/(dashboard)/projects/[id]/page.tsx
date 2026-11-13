@@ -124,6 +124,18 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
+      {ready.length >= 2 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+          <div>
+            <h2 className="text-lg font-medium text-gray-900">Whole-life carbon over time</h2>
+            <p className="text-sm text-gray-600">Add each variant&apos;s annual energy use and replacements to see which one is lower after 20, 30 or 50 years, and when it breaks even.</p>
+          </div>
+          <Link href={`/projects/${project.id}/whole-life`} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
+            Compare over time
+          </Link>
+        </section>
+      )}
+
       {variants.length > 0 && <AddVariantForm projectId={project.id} remaining={ent.maxVariants - variants.length} />}
     </main>
   );
