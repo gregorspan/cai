@@ -22,6 +22,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 | **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |
 | **Whole-life comparison** | Cumulative carbon per year over 20/30/50/60 or custom years: embodied + annual operational energy (entered per variant) + replacements by service life + end of life. Break-even year, savings, contributions, included/excluded modules and an AI explanation of the computed result | `lib/calc/wholelife.ts`, `lib/calc/wholelife-config.ts`, `app/(dashboard)/projects/[id]/whole-life` |
+| **Report export** | EPBD-style report per variant (Studio): PDF and XLSX along EN 15978 / Level(s) 1.2 with system boundary, elements by tier, modules A1–A3, A4–A5, B, C and D (separate), per m², per storey, biogenic carbon, P5–P95 range, EPD sources (scheme, number, validity) and the receipt hash | `lib/report/`, `app/api/variants/[id]/report` |
 
 ### Calculation rules
 
@@ -52,7 +53,7 @@ The user can confirm, reject or pick another EPD on every line. Each change trig
 
 ## Tech stack
 
-Next.js 15 (App Router) · React 19 · TypeScript · PostgreSQL + Drizzle ORM · Stripe · Tailwind 4 + shadcn/ui · Recharts · Google Gen AI SDK (Gemini) · MCP SDK (Quarry) · SheetJS (`xlsx`) · `web-ifc` · zod · vitest · pnpm.
+Next.js 15 (App Router) · React 19 · TypeScript · PostgreSQL + Drizzle ORM · Stripe · Tailwind 4 + shadcn/ui · Recharts · Google Gen AI SDK (Gemini) · MCP SDK (Quarry) · SheetJS (`xlsx`) · `@react-pdf/renderer` · `web-ifc` · zod · vitest · pnpm.
 
 Details: [`docs/STACK.md`](docs/STACK.md).
 
@@ -61,7 +62,7 @@ Details: [`docs/STACK.md`](docs/STACK.md).
 ```
 app/api/
   projects/                 projects CRUD, variant upload (xlsx + ifc)
-  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt, assistant
+  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt, assistant, report (PDF/XLSX)
   line-items/[id]/match     confirm / reject / change EPD
   epds/upload-pdf           EPD PDF → Gemini extraction
   quarry/search             EPD search box (Quarry proxy)
@@ -80,6 +81,7 @@ lib/
   assistant/  ledger tools (team-scoped, read-only), Gemini tool loop, number/citation check
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
   passport/   carbon passport: per-element GWP from a receipt, written into the IFC (Pset_CarbonArchitect)
+  report/     EPBD-style report model, PDF + XLSX renderers, national limit-value extension point
   entitlements.ts   Free vs Studio limits (single source of truth)
   env.ts            environment validation
 data/

@@ -10,6 +10,8 @@ export type Entitlements = {
   allStages: boolean;
   optimizer: boolean;
   signedReceipts: boolean;
+  /** EPBD-style report export, PDF and XLSX (#12) */
+  reportExport: boolean;
 };
 
 export const FREE: Entitlements = {
@@ -19,6 +21,7 @@ export const FREE: Entitlements = {
   allStages: false,
   optimizer: false,
   signedReceipts: false,
+  reportExport: false,
 };
 export const STUDIO: Entitlements = {
   plan: 'studio',
@@ -27,6 +30,7 @@ export const STUDIO: Entitlements = {
   allStages: true,
   optimizer: true,
   signedReceipts: true,
+  reportExport: true,
 };
 
 /** Pure: which plan a team row is on. Any active/trialing subscription is Studio. */
