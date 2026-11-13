@@ -96,7 +96,7 @@ describe('model versions: GlobalId across versions', () => {
     const [kept, removed, changed] = guids;
     const element = (globalId: string, volumeM3: number): ParsedIfcElement => {
       const first = boq.items.find((i) => i.ifcGlobalId === globalId)!;
-      return { globalId, ifcType: first.elementType ?? 'IfcWall', name: null, tag: null, materialNames: [first.materialText], volumeM3, areaM2: null, storeyName: null, storeyElevation: null };
+      return { globalId, ifcType: first.elementType ?? 'IfcWall', name: null, tag: null, materialNames: [first.materialText], volumeM3, areaM2: null, storeyName: null, storeyElevation: null, materialLayers: [] };
     };
 
     const versions = [

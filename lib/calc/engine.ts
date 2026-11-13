@@ -75,6 +75,23 @@ export type EngineLine = {
     confidence: number;
     epd: EngineEpd | null;
   } | null;
+  /**
+   * Confirmed layer rows (issue #2). When present, the line is calculated per layer (each with its
+   * own quantity and match) and the line total is the sum of its layers; the line's own match is
+   * not used.
+   */
+  layers?: EngineLayer[] | null;
+};
+
+export type EngineLayer = {
+  layerId: number;
+  layerIndex: number;
+  materialText: string;
+  quantity: number;
+  unit: CanonicalUnit;
+  thicknessM?: number | null;
+  densityKgM3?: number | null;
+  match: EngineLine['match'];
 };
 
 export type StageResult = { stage: Stage; gwpPerDeclaredUnit: number; kgCo2e: number };
@@ -104,11 +121,16 @@ export type LineResult = {
   a1a3: number | null;
   aToC: number | null;
   d: number | null;
+  /** Only on lines calculated per layer: one result per layer, in layer order. */
+  layers?: LayerResult[];
 };
+
+export type LayerResult = Omit<LineResult, 'layers'> & { layerId: number; layerIndex: number };
 
 const INCLUDED_STATUSES: MatchStatus[] = ['auto', 'confirmed'];
 
 export function computeLine(line: EngineLine): LineResult {
+  if (line.layers?.length) return computeLayeredLine(line, line.layers);
   const base = {
     lineItemId: line.lineItemId,
     rowIndex: line.rowIndex,
@@ -222,6 +244,84 @@ export function computeLine(line: EngineLine): LineResult {
     return { ...result, included: false, exclusionReason: 'EPD does not declare A1-A3' };
   }
   return result;
+}
+
+/**
+ * A line with layers: every layer is calculated like a line of its own (quantity, unit conversion,
+ * EPD, plausibility guard, review status). The line's stage values are the sums over its layers.
+ * The line is counted only when every layer is counted; otherwise it is excluded with the first
+ * failing layer's reason, so a half-matched build-up never enters the total.
+ */
+function computeLayeredLine(line: EngineLine, layers: EngineLayer[]): LineResult {
+  const parts: LayerResult[] = [...layers]
+    .sort((a, b) => a.layerIndex - b.layerIndex)
+    .map((l) => ({
+      ...computeLine({
+        lineItemId: line.lineItemId,
+        rowIndex: line.rowIndex,
+        description: line.description,
+        materialText: l.materialText,
+        elementType: line.elementType ?? null,
+        quantity: l.quantity,
+        unit: l.unit,
+        thicknessM: l.thicknessM ?? null,
+        densityKgM3: l.densityKgM3 ?? null,
+        match: l.match,
+      }),
+      layerId: l.layerId,
+      layerIndex: l.layerIndex,
+    }));
+
+  const stages: StageResult[] = [];
+  for (const stage of STAGES) {
+    const hits = parts.flatMap((p) => p.stages.filter((s) => s.stage === stage));
+    // gwpPerDeclaredUnit differs per layer (see `layers`); the line only carries the sum.
+    if (hits.length) stages.push({ stage, gwpPerDeclaredUnit: 0, kgCo2e: hits.reduce((a, s) => a + s.kgCo2e, 0) });
+  }
+  const total = (pick: (p: LayerResult) => number | null) => {
+    const vals = parts.map(pick).filter((v): v is number => v !== null);
+    return vals.length ? vals.reduce((a, v) => a + v, 0) : null;
+  };
+  const failing = parts.find((p) => !p.included);
+  const statuses = parts.map((p) => p.matchStatus);
+  const matchStatus: MatchStatus | null = statuses.includes(null)
+    ? null
+    : failing
+      ? failing.matchStatus
+      : statuses.includes('auto')
+        ? 'auto'
+        : 'confirmed';
+  const allConverted = parts.every((p) => p.conversion.ok);
+
+  return {
+    lineItemId: line.lineItemId,
+    rowIndex: line.rowIndex,
+    description: line.description,
+    materialText: line.materialText,
+    elementType: line.elementType ?? null,
+    quantity: line.quantity,
+    unit: line.unit,
+    thicknessM: line.thicknessM ?? null,
+    densityKgM3: line.densityKgM3 ?? null,
+    epd: null,
+    matchStatus,
+    effectiveStatus: failing ? failing.effectiveStatus : (matchStatus ?? 'no_match'),
+    confidence: Math.min(...parts.map((p) => p.confidence)),
+    conversion: {
+      ok: allConverted,
+      factor: null,
+      note: parts.map((p) => `layer ${p.layerIndex}: ${p.conversion.note || p.exclusionReason || '–'}`).join('; '),
+    },
+    quantityInDeclaredUnit: null,
+    stages,
+    included: !failing,
+    exclusionReason: failing ? `layer ${failing.layerIndex} (${failing.materialText}): ${failing.exclusionReason}` : null,
+    declaredStages: STAGES.filter((s) => parts.every((p) => p.declaredStages.includes(s))),
+    a1a3: total((p) => p.a1a3),
+    aToC: total((p) => p.aToC),
+    d: total((p) => p.d),
+    layers: parts,
+  };
 }
 
 /** Mass of the line in kg when it can be derived from the line itself (null otherwise). */

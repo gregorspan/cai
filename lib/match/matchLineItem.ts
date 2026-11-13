@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { lineItems, matchCache, matches, type LineItem, type MatchStatus } from '@/lib/db/schema';
+import { layers, lineItems, matchCache, matches, type Layer, type LineItem, type MatchStatus } from '@/lib/db/schema';
 import { callTool, type ToolSpec } from '@/lib/ai/llm';
 import { getProduct, QuarryUnavailableError, searchProducts } from '@/lib/quarry/client';
 import { normalizeQuarryProduct, summarizeCandidate } from '@/lib/quarry/normalize';
@@ -346,7 +346,34 @@ export async function saveMatch(lineItemIds: number[], m: Pick<MaterialMatch, 'e
     .onConflictDoNothing({ target: matches.lineItemId });
 }
 
-/** Line items of a variant's latest version grouped by normalized material text (each group is matched once). */
+/** Match context of a layer: its own material, unit and thickness, the rest from its line item. */
+export function contextForLayer(layer: Layer, line: LineItem, variantName: string, teamId: number | null): MatchContext {
+  return {
+    ...contextFor(line, variantName, teamId),
+    materialText: layer.materialText,
+    description: `layer ${layer.layerIndex} of: ${line.description}`,
+    unit: layer.unit,
+    thicknessM: layer.thicknessM,
+    densityKgM3: null,
+  };
+}
+
+/** Stores a match on layers that have none yet (same rule as saveMatch: never overwrites a decision). */
+export async function saveLayerMatch(layerIds: number[], m: Pick<MaterialMatch, 'epdId' | 'confidence' | 'reasoning' | 'status'>) {
+  if (!layerIds.length) return;
+  await db
+    .update(layers)
+    .set({ epdId: m.epdId, confidence: m.confidence, reasoning: m.reasoning, matchStatus: m.status })
+    .where(and(inArray(layers.id, layerIds), isNull(layers.matchStatus)));
+}
+
+export type UnmatchedGroup = { key: string; items: LineItem[]; layers: { layer: Layer; line: LineItem }[] };
+
+/**
+ * What still needs an EPD in a variant's latest version, grouped by normalized material text (each
+ * group is matched once): line items without a match, and confirmed layers without one. A line with
+ * confirmed layers is matched per layer, not as a whole.
+ */
 export async function groupUnmatched(variantId: number) {
   const vid = await resolveVersionId(variantId);
   const rows = await db
@@ -354,16 +381,32 @@ export async function groupUnmatched(variantId: number) {
     .from(lineItems)
     .where(and(eq(lineItems.variantId, variantId), eq(lineItems.modelVersionId, vid)))
     .orderBy(asc(lineItems.rowIndex));
-  const matched = rows.length
-    ? new Set(
-        (await db.select({ id: matches.lineItemId }).from(matches).where(inArray(matches.lineItemId, rows.map((r) => r.id)))).map((r) => r.id)
-      )
+  const ids = rows.map((r) => r.id);
+  const matched = ids.length
+    ? new Set((await db.select({ id: matches.lineItemId }).from(matches).where(inArray(matches.lineItemId, ids))).map((r) => r.id))
     : new Set<number>();
-  const groups = new Map<string, LineItem[]>();
+  const layerRows = ids.length
+    ? await db.select().from(layers).where(and(inArray(layers.lineItemId, ids), eq(layers.confirmed, true))).orderBy(asc(layers.lineItemId), asc(layers.layerIndex))
+    : [];
+  const layered = new Set(layerRows.map((l) => l.lineItemId));
+  const lineById = new Map(rows.map((r) => [r.id, r]));
+
+  const groups = new Map<string, UnmatchedGroup>();
+  const group = (text: string) => {
+    const k = normalizeMaterialText(text);
+    const g = groups.get(k) ?? { key: k, items: [], layers: [] };
+    groups.set(k, g);
+    return g;
+  };
   for (const r of rows) {
-    if (matched.has(r.id)) continue;
-    const k = normalizeMaterialText(r.materialText);
-    groups.set(k, [...(groups.get(k) ?? []), r]);
+    if (layered.has(r.id) || matched.has(r.id)) continue;
+    group(r.materialText).items.push(r);
   }
-  return { groups: [...groups.entries()].map(([key, items]) => ({ key, items })), total: rows.length, matched: matched.size };
+  for (const l of layerRows) {
+    if (l.matchStatus !== null) continue;
+    group(l.materialText).layers.push({ layer: l, line: lineById.get(l.lineItemId)! });
+  }
+  const units = rows.filter((r) => !layered.has(r.id)).length + layerRows.length;
+  const done = rows.filter((r) => !layered.has(r.id) && matched.has(r.id)).length + layerRows.filter((l) => l.matchStatus !== null).length;
+  return { groups: [...groups.values()], total: units, matched: done };
 }

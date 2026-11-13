@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CALC_VERSION, STAGES, type VariantResult } from '@/lib/calc/engine';
+import { CALC_VERSION, STAGES, type LayerResult, type LineResult, type VariantResult } from '@/lib/calc/engine';
 import { CANONICAL_UNITS } from '@/lib/calc/units';
 
 export const RECEIPT_SCHEMA = 'carbonproof.receipt/1';
@@ -17,6 +17,19 @@ export const receiptLineSchema = z.object({
     thickness_m: z.number().nullable().optional(),
     density_kg_m3: z.number().nullable().optional(),
   }),
+  /**
+   * Present when the row was calculated per layer (issue #2): this receipt line is one layer, and
+   * its carbon is computed from the layer quantity; `line_item` still states the row as imported.
+   */
+  layer: z
+    .object({
+      index: z.number().int(),
+      material_text: z.string(),
+      thickness_m: z.number().nullable(),
+      quantity: z.number(),
+      unit: z.enum(CANONICAL_UNITS),
+    })
+    .optional(),
   ifc_global_ids: z.array(z.string()),
   epd: z.object({
     source: z.string(),
@@ -85,46 +98,58 @@ export type ReceiptMeta = {
 };
 
 export function buildReceiptPayload(result: VariantResult, meta: ReceiptMeta): ReceiptPayload {
-  const lines: ReceiptLine[] = result.lines
-    .filter((l) => l.included && l.epd && l.conversion.ok)
-    .map((l) => {
-      const extra = meta.lineExtras.get(l.lineItemId);
-      const epd = l.epd!;
-      return {
-        line_item: {
-          row_index: l.rowIndex,
-          code: extra?.code ?? null,
-          description: l.description,
-          material_text: l.materialText,
-          quantity: l.quantity,
-          unit: l.unit,
-          thickness_m: l.thicknessM,
-          density_kg_m3: l.densityKgM3,
-        },
-        ifc_global_ids: extra?.ifcGlobalIds ?? [],
-        epd: {
-          source: epd.source,
-          external_id: epd.externalId,
-          product_name: epd.productName,
-          manufacturer: epd.manufacturer ?? null,
-          document_code: epd.documentCode ?? null,
-          declared_unit: epd.declaredUnit,
-          declared_unit_amount: epd.declaredUnitAmount,
-          density_kg_m3: epd.densityKgM3,
-          valid_until: epd.validUntil ?? null,
-          source_url: epd.sourceUrl ?? null,
-          pdf_page: epd.pdfPage ?? null,
-          quality_flags: epd.qualityFlags ?? [],
-        },
-        conversion: { factor: l.conversion.factor!, note: l.conversion.note },
-        stages: l.stages.map((s) => ({
-          stage: s.stage,
-          gwp_per_declared_unit: s.gwpPerDeclaredUnit,
-          kg_co2e: s.kgCo2e,
-        })),
-        match: { status: l.effectiveStatus, confidence: l.confidence },
-      };
-    });
+  type Part = Pick<LineResult, 'included' | 'epd' | 'conversion' | 'stages' | 'effectiveStatus' | 'confidence'>;
+  const toReceiptLine = (l: LineResult, part: Part, layer?: LayerResult): ReceiptLine => {
+    const extra = meta.lineExtras.get(l.lineItemId);
+    const epd = part.epd!;
+    return {
+      line_item: {
+        row_index: l.rowIndex,
+        code: extra?.code ?? null,
+        description: l.description,
+        material_text: l.materialText,
+        quantity: l.quantity,
+        unit: l.unit,
+        thickness_m: l.thicknessM,
+        density_kg_m3: l.densityKgM3,
+      },
+      ...(layer
+        ? { layer: { index: layer.layerIndex, material_text: layer.materialText, thickness_m: layer.thicknessM, quantity: layer.quantity, unit: layer.unit } }
+        : {}),
+      ifc_global_ids: extra?.ifcGlobalIds ?? [],
+      epd: {
+        source: epd.source,
+        external_id: epd.externalId,
+        product_name: epd.productName,
+        manufacturer: epd.manufacturer ?? null,
+        document_code: epd.documentCode ?? null,
+        declared_unit: epd.declaredUnit,
+        declared_unit_amount: epd.declaredUnitAmount,
+        density_kg_m3: epd.densityKgM3,
+        valid_until: epd.validUntil ?? null,
+        source_url: epd.sourceUrl ?? null,
+        pdf_page: epd.pdfPage ?? null,
+        quality_flags: epd.qualityFlags ?? [],
+      },
+      conversion: { factor: part.conversion.factor!, note: part.conversion.note },
+      stages: part.stages.map((s) => ({
+        stage: s.stage,
+        gwp_per_declared_unit: s.gwpPerDeclaredUnit,
+        kg_co2e: s.kgCo2e,
+      })),
+      match: { status: part.effectiveStatus, confidence: part.confidence },
+    };
+  };
+  // A row calculated per layer becomes one receipt line per layer, so every line can be recomputed.
+  const lines: ReceiptLine[] = result.lines.flatMap((l) =>
+    l.layers
+      ? l.included
+        ? l.layers.map((p) => toReceiptLine(l, p, p))
+        : []
+      : l.included && l.epd && l.conversion.ok
+        ? [toReceiptLine(l, l)]
+        : []
+  );
 
   return {
     schema: RECEIPT_SCHEMA,

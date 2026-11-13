@@ -43,6 +43,18 @@ export type VerifyOptions = {
 const lineLabel = (l: ReceiptLine) =>
   `row ${l.line_item.row_index} (${l.line_item.material_text ?? l.line_item.description})`;
 
+/** What the line's carbon was computed from: the layer when the receipt line is one layer of a row. */
+export function calcBasis(l: ReceiptLine) {
+  if (l.layer) return { quantity: l.layer.quantity, unit: l.layer.unit, thicknessM: l.layer.thickness_m, densityKgM3: null, materialText: l.layer.material_text };
+  return {
+    quantity: l.line_item.quantity,
+    unit: l.line_item.unit,
+    thicknessM: l.line_item.thickness_m ?? null,
+    densityKgM3: l.line_item.density_kg_m3 ?? null,
+    materialText: l.line_item.material_text ?? l.line_item.description,
+  };
+}
+
 function toEngineLine(l: ReceiptLine, i: number): EngineLine {
   const stages: Partial<Record<Stage, number>> = {};
   for (const s of l.stages) stages[s.stage] = s.gwp_per_declared_unit;
@@ -50,11 +62,7 @@ function toEngineLine(l: ReceiptLine, i: number): EngineLine {
     lineItemId: i,
     rowIndex: l.line_item.row_index,
     description: l.line_item.description,
-    materialText: l.line_item.material_text ?? l.line_item.description,
-    quantity: l.line_item.quantity,
-    unit: l.line_item.unit,
-    thicknessM: l.line_item.thickness_m ?? null,
-    densityKgM3: l.line_item.density_kg_m3 ?? null,
+    ...calcBasis(l),
     match: {
       // A receipt only carries included lines; recompute them as included.
       status: 'confirmed',
@@ -123,7 +131,7 @@ export async function verifyReceipt(envelope: ReceiptEnvelope, opts: VerifyOptio
       const recomputed = new Map(r.stages.map((s) => [s.stage, s.kgCo2e]));
       for (const s of l.stages) {
         // Recompute with the factor stated in the receipt so one bad factor is not reported twice.
-        const expected = (l.line_item.quantity * l.conversion.factor * s.gwp_per_declared_unit) / l.epd.declared_unit_amount;
+        const expected = (calcBasis(l).quantity * l.conversion.factor * s.gwp_per_declared_unit) / l.epd.declared_unit_amount;
         const fromEngine = recomputed.get(s.stage);
         if (s.kg_co2e !== expected && s.kg_co2e !== fromEngine) {
           c.issues.push(`${lineLabel(l)} ${s.stage}: ${s.kg_co2e} kg CO₂e ≠ recomputed ${fromEngine ?? expected}`);

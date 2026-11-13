@@ -3,7 +3,7 @@ import { db } from '@/lib/db/drizzle';
 import { variants } from '@/lib/db/schema';
 import { quarryStatus } from '@/lib/quarry/client';
 import { recalculateVariant } from '@/lib/variants/calc';
-import { contextFor, groupUnmatched, matchMaterial, saveMatch } from './matchLineItem';
+import { contextFor, contextForLayer, groupUnmatched, matchMaterial, saveLayerMatch, saveMatch } from './matchLineItem';
 
 export const BATCH_SIZE = 5;
 
@@ -21,7 +21,7 @@ export type BatchProgress = {
   done: boolean;
 };
 
-/** Matches the next BATCH_SIZE distinct materials of a variant (identical texts are matched once). */
+/** Matches the next BATCH_SIZE distinct materials of a variant, line items and layers (identical texts are matched once). */
 export async function runMatchBatch(variantId: number, variantName: string, teamId: number): Promise<BatchProgress> {
   await db.update(variants).set({ status: 'matching', statusMessage: null }).where(eq(variants.id, variantId));
   const { groups } = await groupUnmatched(variantId);
@@ -34,13 +34,15 @@ export async function runMatchBatch(variantId: number, variantName: string, team
   await Promise.all(
     batch.map(async (g) => {
       try {
-        const m = await matchMaterial(contextFor(g.items[0], variantName, teamId));
+        const ctx = g.items.length ? contextFor(g.items[0], variantName, teamId) : contextForLayer(g.layers[0].layer, g.layers[0].line, variantName, teamId);
+        const m = await matchMaterial(ctx);
         quarryOffline ||= m.offline;
         usedSoda4lca ||= m.epdSource === 'soda4lca';
         await saveMatch(g.items.map((i) => i.id), m);
-        processed.push({ material: g.items[0].materialText, status: m.status, confidence: m.confidence, fromCache: m.fromCache });
+        await saveLayerMatch(g.layers.map((l) => l.layer.id), m);
+        processed.push({ material: ctx.materialText, status: m.status, confidence: m.confidence, fromCache: m.fromCache });
       } catch (e) {
-        errors.push({ material: g.items[0].materialText, error: (e as Error).message });
+        errors.push({ material: g.items[0]?.materialText ?? g.layers[0]?.layer.materialText ?? g.key, error: (e as Error).message });
       }
     })
   );

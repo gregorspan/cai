@@ -19,7 +19,14 @@ export type ParsedIfcElement = {
   storeyName: string | null;
   /** Storey elevation in metres */
   storeyElevation: number | null;
+  /**
+   * Material layers from IfcMaterialLayerSetUsage / IfcMaterialLayerSet, outermost first as in the
+   * model; thickness in metres. Empty when the element has no layer set.
+   */
+  materialLayers: ParsedMaterialLayer[];
 };
+
+export type ParsedMaterialLayer = { materialName: string; thicknessM: number };
 
 export type ParsedStorey = { globalId: string; name: string | null; elevationM: number | null };
 
@@ -235,17 +242,38 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
       }
     };
 
+    const scale = lengthScale(api, modelID);
+    /** Layers of an IfcMaterialLayerSetUsage or IfcMaterialLayerSet (null for other material kinds). */
+    const layersOf = (id: number | null): ParsedMaterialLayer[] | null => {
+      if (id === null) return null;
+      const m = line(id);
+      if (m.type === WebIFC.IFCMATERIALLAYERSETUSAGE) return layersOf(refId(m.ForLayerSet));
+      if (m.type !== WebIFC.IFCMATERIALLAYERSET) return null;
+      return (m.MaterialLayers ?? []).flatMap((ref: any): ParsedMaterialLayer[] => {
+        const lid = refId(ref);
+        if (lid === null) return [];
+        const l = line(lid);
+        const t = val(l.LayerThickness);
+        if (typeof t !== 'number' || !Number.isFinite(t)) return [];
+        const materialName = materialNamesOf(refId(l.Material))[0] ?? decodeIfcString(val(l.Name)) ?? '';
+        return [{ materialName, thicknessM: Math.round(t * scale * 1e9) / 1e9 }];
+      });
+    };
+
     // element expressID -> material names
     const materials = new Map<number, string[]>();
+    const layerSets = new Map<number, ParsedMaterialLayer[]>();
     for (const relId of ids(
       api.GetLineIDsWithType(modelID, WebIFC.IFCRELASSOCIATESMATERIAL)
     )) {
       const rel = line(relId);
       const names = materialNamesOf(refId(rel.RelatingMaterial));
+      const layers = layersOf(refId(rel.RelatingMaterial));
       for (const obj of rel.RelatedObjects ?? []) {
         const oid = refId(obj);
         if (oid === null) continue;
         materials.set(oid, [...(materials.get(oid) ?? []), ...names]);
+        if (layers?.length && !layerSets.has(oid)) layerSets.set(oid, layers);
       }
     }
 
@@ -299,7 +327,8 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
           volumeM3: q?.volume ?? null,
           areaM2: q?.area ?? null,
           storeyName: storeyById.get(storeyOf(id) ?? -1)?.name ?? null,
-          storeyElevation: storeyById.get(storeyOf(id) ?? -1)?.elevationM ?? null
+          storeyElevation: storeyById.get(storeyOf(id) ?? -1)?.elevationM ?? null,
+          materialLayers: layerSets.get(id) ?? []
         });
       }
     }

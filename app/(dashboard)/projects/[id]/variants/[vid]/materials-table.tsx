@@ -11,7 +11,31 @@ import { Term } from '@/components/carbon/term';
 import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
 import type { QuantitySource } from '@/lib/import/quantity-source';
 
+/** One layer of a line item (issue #2). Unconfirmed layers are a proposed split waiting for the user. */
+export type MaterialLayerRow = {
+  id: number;
+  index: number;
+  material: string;
+  thicknessM: number | null;
+  quantity: number;
+  unit: string;
+  source: QuantitySource;
+  confirmed: boolean;
+  status: string | null;
+  confidence: number | null;
+  reasoning: string | null;
+  epd: { name: string; url: string | null; declared: string } | null;
+  conversion: string | null;
+  a1a3: number | null;
+  included: boolean;
+  exclusionReason: string | null;
+};
+
 export type MaterialRow = {
+  /** confirmed layers: the line is calculated per layer; unconfirmed: a proposed split */
+  layers: MaterialLayerRow[];
+  /** the row reads like a build-up ("AB 20 cm + EPS 15 cm") and can be split into layers */
+  canSplit: boolean;
   lineItemId: number;
   rowIndex: number;
   code: string | null;
@@ -105,23 +129,35 @@ const FLAG_LABEL: Record<string, string> = {
 const RED_FLAGS = new Set(['expired', 'no_a1a3', 'en15804_a1']);
 
 /** `readOnly`: older model versions show their matches without edit actions. */
-export function MaterialsTable({ rows, readOnly = false }: { rows: MaterialRow[]; readOnly?: boolean }) {
+export function MaterialsTable({ rows, variantId, readOnly = false }: { rows: MaterialRow[]; variantId: number; readOnly?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState<{ id: number; mode: 'search' | 'pdf' } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'excluded' | 'review'>('all');
 
-  async function act(lineItemId: number, body: object) {
+  async function act(lineItemId: number, body: object, endpoint: 'match' | 'layers' = 'match') {
     setBusy(lineItemId);
     setError(null);
-    const res = await fetch(`/api/line-items/${lineItemId}/match`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(`/api/line-items/${lineItemId}/${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const out = await res.json();
+    if (res.ok && out.needsMatching) {
+      // Layers (or an un-split row) need EPDs: run the matcher for this variant until it is done.
+      for (let i = 0; i < 50; i++) {
+        const r = await fetch(`/api/variants/${variantId}/match-batch`, { method: 'POST' });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok || b.done || b.status === 'error') {
+          if (!r.ok || b.status === 'error') setError(b.error ?? 'Matching the layers failed; resume it on the project page.');
+          break;
+        }
+      }
+    }
     setBusy(null);
     if (!res.ok) return setError(out.error ?? 'Failed');
     setOpen(null);
     router.refresh();
   }
+  const layerAct = (lineItemId: number, body: object) => act(lineItemId, body, 'layers');
 
   const shown = rows.filter((r) => (filter === 'all' ? true : filter === 'excluded' ? !r.included : r.status === 'needs_review'));
 
@@ -146,7 +182,7 @@ export function MaterialsTable({ rows, readOnly = false }: { rows: MaterialRow[]
           </thead>
           <tbody className="divide-y">
             {shown.map((r) => (
-              <FragmentRow key={r.lineItemId} r={r} readOnly={readOnly} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} />
+              <FragmentRow key={r.lineItemId} r={r} readOnly={readOnly} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} layerAct={layerAct} />
             ))}
           </tbody>
         </table>
@@ -155,7 +191,10 @@ export function MaterialsTable({ rows, readOnly = false }: { rows: MaterialRow[]
   );
 }
 
-function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow; readOnly: boolean; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void> }) {
+function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: MaterialRow; readOnly: boolean; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void>; layerAct: (id: number, body: object) => Promise<void> }) {
+  const confirmedLayers = r.layers.filter((l) => l.confirmed);
+  const proposed = r.layers.filter((l) => !l.confirmed);
+  const layered = confirmedLayers.length > 0;
   return (
     <>
       <tr className={r.included ? '' : 'bg-amber-50/40'}>
@@ -179,16 +218,27 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
               </div>
               {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
             </>
+          ) : layered ? (
+            <span className="text-gray-500">Matched per layer ({confirmedLayers.length} layers, see below)</span>
           ) : (
             <span className="text-gray-400">{r.reasoning ?? '–'}</span>
           )}
         </Td>
         <Td className="max-w-[220px] text-xs text-gray-600">{r.conversion ?? '–'}</Td>
         <Td className="text-right">
-          {r.included && r.provenance && r.a1a3 !== null ? <Provenance value={r.a1a3} info={r.provenance} /> : <span className="text-xs text-amber-700">{r.exclusionReason}</span>}
+          {r.included && r.provenance && r.a1a3 !== null ? (
+            <Provenance value={r.a1a3} info={r.provenance} />
+          ) : r.included && layered && r.a1a3 !== null ? (
+            <span className="tabular-nums" title="Sum of the layers below">{fmtNum(r.a1a3, 0)}</span>
+          ) : (
+            <span className="text-xs text-amber-700">{r.exclusionReason}</span>
+          )}
         </Td>
         <Td className="whitespace-nowrap">
-          {readOnly ? <span className="text-xs text-gray-400">read-only</span> : <div className="flex flex-col gap-1">
+          {readOnly ? <span className="text-xs text-gray-400">read-only</span> : layered ? <div className="flex flex-col gap-1">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'discard' })} title="Remove the layers and calculate the row as one material again">Remove layers</Button>
+          </div> : <div className="flex flex-col gap-1">
+            {r.canSplit && !proposed.length && <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'propose' })} title="The AI proposes the layers; quantities are computed from the thicknesses in the row. Nothing changes until you confirm.">{busy ? 'Splitting…' : 'Split into layers'}</Button>}
             {r.epd && r.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })}>Confirm</Button>}
             {r.status !== 'rejected' && r.epd && <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(r.lineItemId, { action: 'reject' })}>Reject</Button>}
             <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'search' ? null : 'search')}>Change EPD</Button>
@@ -196,6 +246,32 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
           </div>}
         </Td>
       </tr>
+      {proposed.length > 0 && !layered && (
+        <tr>
+          <td colSpan={8} className="bg-blue-50/50 px-4 py-3 text-xs">
+            <p className="mb-1 font-medium">Proposed split into layers (not used until you confirm):</p>
+            <LayerTable layers={proposed} />
+            {!readOnly && (
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'confirm' })}>Layers are correct, use them</Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'discard' })}>Discard</Button>
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+      {layered && (
+        <tr>
+          <td colSpan={8} className="bg-gray-50/60 px-4 py-2 text-xs">
+            <LayerTable layers={confirmedLayers} actions={readOnly ? undefined : (l) => (
+              <>
+                {l.epd && l.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'confirm_match', layerId: l.id })}>Confirm</Button>}
+                {l.epd && l.status !== 'rejected' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'reject_match', layerId: l.id })}>Reject</Button>}
+              </>
+            )} />
+          </td>
+        </tr>
+      )}
       {open && !readOnly && (
         <tr>
           <td colSpan={8} className="bg-gray-50 px-4 py-3">
@@ -204,6 +280,38 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
         </tr>
       )}
     </>
+  );
+}
+
+function LayerTable({ layers, actions }: { layers: MaterialLayerRow[]; actions?: (l: MaterialLayerRow) => React.ReactNode }) {
+  return (
+    <table className="w-full">
+      <thead className="text-left text-gray-500">
+        <tr><th className="px-2 font-normal">Layer</th><th className="px-2 font-normal">Material</th><th className="px-2 text-right font-normal">Thickness</th><th className="px-2 text-right font-normal">Qty</th><th className="px-2 font-normal">EPD</th><th className="px-2 text-right font-normal">A1–A3 kg CO₂e</th>{actions && <th />}</tr>
+      </thead>
+      <tbody>
+        {layers.map((l) => (
+          <tr key={l.id} className={l.confirmed && !l.included ? 'bg-amber-50/60' : ''}>
+            <td className="px-2 tabular-nums text-gray-500">{l.index}</td>
+            <td className="px-2">{l.material}</td>
+            <td className="px-2 text-right tabular-nums">{l.thicknessM !== null ? `${fmtNum(l.thicknessM * 100, 1)} cm` : '–'}</td>
+            <td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtNum(l.quantity)} {l.unit} <QuantitySourceBadge source={l.source} /></td>
+            <td className="px-2">
+              {l.confirmed ? (
+                <>
+                  <StatusChip status={l.status} />{' '}
+                  {l.epd ? (l.epd.url ? <a href={l.epd.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{l.epd.name}</a> : l.epd.name) : <span className="text-gray-400">{l.reasoning ?? 'not matched yet'}</span>}
+                  {l.epd && <span className="text-gray-500"> · per {l.epd.declared}</span>}
+                  {l.conversion && <div className="text-gray-500">{l.conversion}</div>}
+                </>
+              ) : '–'}
+            </td>
+            <td className="px-2 text-right tabular-nums">{l.confirmed ? (l.included ? fmtNum(l.a1a3, 0) : <span className="text-amber-700">{l.exclusionReason}</span>) : '–'}</td>
+            {actions && <td className="px-2 whitespace-nowrap">{actions(l)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
