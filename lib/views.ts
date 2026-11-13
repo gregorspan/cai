@@ -8,6 +8,8 @@ import { STOREY_GROUPS, aggregateByStorey, elementsByLine, type StoreyRow } from
 import { getEntitlements } from '@/lib/entitlements';
 import { computeForVariant, loadResultLedger, versionsFor } from '@/lib/variants/calc';
 import { quarryStatus } from '@/lib/quarry/client';
+import { assessVariant } from '@/lib/completeness/load';
+import type { CompletenessSummary } from '@/lib/completeness/detect';
 
 export async function pageTeam() {
   const user = await getUser();
@@ -33,6 +35,8 @@ export type VariantSummary = {
   ifcFilename: string | null;
   ifcWarning: string | null;
   result: VariantResult | null;
+  /** Missing-data summary of the latest version (#23); null until the variant is ready */
+  completeness: CompletenessSummary | null;
 };
 
 export async function projectView(teamId: number, projectId: number, allStages: boolean) {
@@ -40,8 +44,19 @@ export async function projectView(teamId: number, projectId: number, allStages: 
   if (!project) notFound();
   const vs = await db.select().from(variants).where(eq(variants.projectId, projectId)).orderBy(asc(variants.id));
   const summaries: VariantSummary[] = [];
+  const computed = new Map<number, Awaited<ReturnType<typeof computeForVariant>>>();
+  for (const v of vs) if (v.status === 'ready') computed.set(v.id, await computeForVariant(v.id, { allStages }));
   for (const v of vs) {
+    const c = computed.get(v.id);
+    let completeness: CompletenessSummary | null = null;
+    if (c) {
+      const versionId = c.data.lineRows[0]?.modelVersionId ?? -1;
+      const els = await db.select().from(ifcElements).where(and(eq(ifcElements.variantId, v.id), eq(ifcElements.modelVersionId, versionId)));
+      const siblingTotalsKg = [...computed.entries()].filter(([id]) => id !== v.id).map(([, o]) => o.result.totals['A1-A3']);
+      completeness = assessVariant({ data: c.data, result: c.result, elements: els, allStages, siblingTotalsKg }).summary;
+    }
     summaries.push({
+      completeness,
       id: v.id,
       name: v.name,
       status: v.status,
@@ -49,7 +64,7 @@ export async function projectView(teamId: number, projectId: number, allStages: 
       boqFilename: v.boqFilename,
       ifcFilename: v.ifcFilename,
       ifcWarning: v.ifcWarning,
-      result: v.status === 'ready' ? (await computeForVariant(v.id, { allStages })).result : null,
+      result: c?.result ?? null,
     });
   }
   return { project, variants: summaries };

@@ -10,6 +10,7 @@ import { MatchRunner } from './match-runner';
 import { ProjectSettings } from './project-settings';
 import { RecommendationCard } from './recommendation';
 import { recommend } from '@/lib/recommend';
+import { compareCompleteness } from '@/lib/completeness/compare';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       lines: v.result!.lines.filter((l) => l.included && l.a1a3 !== null).map((l) => ({ materialText: l.materialText, kg: l.a1a3! })),
     }))
   );
+  // Missing data across variants (#23): boundaries, data quality, and whether gaps could change the ranking.
+  const completenessWarnings = compareCompleteness(ready.filter((v) => v.completeness).map((v) => ({ id: v.id, name: v.name, summary: v.completeness! })));
   const pending = variants.filter((v) => v.status !== 'ready').map((v) => ({ id: v.id, name: v.name, status: v.status, statusMessage: v.statusMessage }));
 
   return (
@@ -66,6 +69,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
       <RecommendationCard rec={rec} projectId={project.id} optimizer={ent.optimizer} hasGfa={!!project.gfaM2} />
 
+      {completenessWarnings.length > 0 && (
+        <Banner tone={completenessWarnings.some((w) => w.severity === 'high') ? 'amber' : 'blue'}>
+          <b>Can the comparison be trusted?</b>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {completenessWarnings.map((w, i) => <li key={i}>{w.text}</li>)}
+          </ul>
+          <p className="mt-1 text-xs">Open a variant&apos;s Missing data tab to see what is missing and how to resolve it.</p>
+        </Banner>
+      )}
+
       <section>
         <h2 className="text-lg font-medium text-gray-900">Variants</h2>
         <div className="mt-3 overflow-x-auto rounded-xl border bg-white">
@@ -78,11 +91,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <Th className="text-right">kg CO₂e per m² <Term k="gfa" align="right">(A1–A3)</Term></Th>
                 <Th className="text-right"><Term k="hotspot" align="right">Hotspots</Term></Th>
                 <Th className="text-right"><Term k="coverage" align="right" /></Th>
+                <Th className="text-right">Data gaps</Th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {variants.length === 0 && (
-                <tr><Td colSpan={7} className="text-center text-gray-500">No variants yet. Upload a bill of quantities and IFC model below.</Td></tr>
+                <tr><Td colSpan={8} className="text-center text-gray-500">No variants yet. Upload a bill of quantities and IFC model below.</Td></tr>
               )}
               {variants.map((v) => (
                 <tr key={v.id}>
@@ -97,6 +111,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   <Td className="text-right tabular-nums">{v.result ? v.result.hotspots.length : '–'}</Td>
                   <Td className="text-right tabular-nums" >
                     {v.result ? `${v.result.coverage.pctIncluded.toFixed(0)}% (${v.result.coverage.linesIncluded}/${v.result.coverage.linesTotal})` : '–'}
+                  </Td>
+                  <Td className="text-right text-xs">
+                    {v.completeness ? (
+                      <Link href={`/projects/${project.id}/variants/${v.id}?tab=completeness`} className="hover:underline" title="High / medium / low priority issues">
+                        <span className="text-red-700">{v.completeness.byPriority.high} high</span> · {v.completeness.byPriority.medium} med · {v.completeness.byPriority.low} low
+                      </Link>
+                    ) : '–'}
                   </Td>
                 </tr>
               ))}
