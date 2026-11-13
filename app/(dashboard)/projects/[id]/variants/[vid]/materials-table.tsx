@@ -10,6 +10,7 @@ import { fmtNum } from '@/lib/format';
 import { Term } from '@/components/carbon/term';
 import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
 import type { QuantitySource } from '@/lib/import/quantity-source';
+import { DATA_QUALITY_TEXT, epdDataQuality, type DataQualityCode } from '@/lib/epd/quality';
 
 export type MaterialRow = {
   lineItemId: number;
@@ -23,7 +24,7 @@ export type MaterialRow = {
   status: string | null;
   confidence: number | null;
   reasoning: string | null;
-  epd: { id: number; name: string; manufacturer: string | null; url: string | null; code: string | null; flags: string[]; validUntil: string | null; source: string; declared: string; confirmed: boolean; page: number | null } | null;
+  epd: { id: number; name: string; manufacturer: string | null; url: string | null; code: string | null; flags: string[]; validUntil: string | null; source: string; declared: string; confirmed: boolean; page: number | null; scheme: string | null; standard: string | null; warnings: DataQualityCode[] } | null;
   conversion: string | null;
   factor: number | null;
   a1a3: number | null;
@@ -33,7 +34,7 @@ export type MaterialRow = {
   declaredStages: string[];
 };
 
-type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[] };
+type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[]; scheme?: string | null; standard?: string | null; data_quality?: DataQualityCode[] };
 
 /** Where an EPD's values come from, shown as a badge wherever EPDs are listed. */
 const SOURCE_LABEL: Record<string, string> = { quarry: 'Quarry', soda4lca: 'soda4LCA', pdf: 'PDF', fallback: 'fallback', cache: 'cache' };
@@ -75,6 +76,35 @@ const FLAG_HELP: Record<string, string> = {
   declared_unit_unsupported: 'The declared unit could not be read; quantities cannot be converted.',
   parse_errors: 'Some values in the source could not be read.',
 };
+
+/** Data-quality warnings (#4), shown before the other flags. Flags they already cover are not repeated. */
+function DataQualityBadges({ codes }: { codes: DataQualityCode[] }) {
+  return (
+    <>
+      {codes.map((c) => (
+        <Badge key={c} title={DATA_QUALITY_TEXT[c].message} tone={c === 'expired' ? 'red' : 'amber'}>⚠ {DATA_QUALITY_TEXT[c].label}</Badge>
+      ))}
+    </>
+  );
+}
+
+function otherFlags(flags: string[], codes: DataQualityCode[]): string[] {
+  const covered = new Set<string>([
+    ...(codes.includes('expired') ? ['expired'] : []),
+    ...(codes.includes('generic') ? ['link_average', 'generic_dataset'] : []),
+    ...(codes.includes('en15804_a1') ? ['en15804_a1'] : []),
+  ]);
+  return flags.filter((f) => !covered.has(f));
+}
+
+function gwpSplitText(s: { gwp_fossil?: number | null; gwp_biogenic?: number | null; gwp_luluc?: number | null }): string {
+  const parts: [string, number | null | undefined][] = [['fossil', s.gwp_fossil], ['biogenic', s.gwp_biogenic], ['luluc', s.gwp_luluc]];
+  return parts.filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${v}`).join(' · ');
+}
+
+function epdMeta(scheme: string | null | undefined, standard: string | null | undefined): string {
+  return [scheme, standard].filter(Boolean).map((x) => ` · ${x}`).join('');
+}
 
 const FLAG_LABEL: Record<string, string> = {
   expired: 'expired',
@@ -163,10 +193,11 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
           {r.epd ? (
             <>
               {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.epd.name}</a> : <span className="font-medium">{r.epd.name}</span>}
-              <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
+              <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''}{epdMeta(r.epd.scheme, r.epd.standard)} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
               <div className="mt-0.5 flex flex-wrap gap-1">
                 <SourceBadge source={r.epd.source} />
-                {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={f === 'expired' || f === 'no_a1a3' ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
+                <DataQualityBadges codes={r.epd.warnings} />
+                {otherFlags(r.epd.flags, r.epd.warnings).map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={f === 'expired' || f === 'no_a1a3' ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
                 {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
               </div>
               {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
@@ -233,8 +264,8 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
           <li key={`${it.source}-${it.id}`} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
             <div>
               <div className="font-medium">{it.name}</div>
-              <div className="text-gray-500">{it.manufacturer} · per {it.declared_unit} · A1–A3 {fmtNum(it.a1a3_gwp)} · stages {it.stages.join(' ')}{it.valid_until ? ` · valid until ${it.valid_until}` : ''}</div>
-              <div className="flex gap-1"><SourceBadge source={it.source === 'cache' ? it.epd_source ?? 'cache' : it.source} cached={it.source === 'cache'} />{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
+              <div className="text-gray-500">{it.manufacturer}{epdMeta(it.scheme, it.standard)} · per {it.declared_unit} · A1–A3 {fmtNum(it.a1a3_gwp)} · stages {it.stages.join(' ')}{it.valid_until ? ` · valid until ${it.valid_until}` : ''}</div>
+              <div className="flex flex-wrap gap-1"><SourceBadge source={it.source === 'cache' ? it.epd_source ?? 'cache' : it.source} cached={it.source === 'cache'} /><DataQualityBadges codes={it.data_quality ?? []} />{otherFlags(it.quality_flags, it.data_quality ?? []).map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
             </div>
             <Button size="sm" onClick={() => onPick(it)}>Use</Button>
           </li>
@@ -244,7 +275,7 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
   );
 }
 
-type Extracted = { product_name: string; manufacturer: string | null; declared_unit: string; declared_unit_amount: number; density_kg_m3: number | null; valid_until: string | null; document_code: string | null; stages: { stage: string; gwp_total: number; page: number | null }[] };
+type Extracted = { product_name: string; manufacturer: string | null; declared_unit: string; declared_unit_amount: number; density_kg_m3: number | null; valid_until: string | null; document_code: string | null; program_operator?: string | null; standard?: string | null; specificity?: string | null; stages: { stage: string; gwp_total: number; gwp_fossil?: number | null; gwp_biogenic?: number | null; gwp_luluc?: number | null; page: number | null }[] };
 
 function PdfUpload({ lineItemId, onConfirm }: { lineItemId: number; onConfirm: (epdId: number) => void }) {
   const [busy, setBusy] = useState(false);
@@ -267,8 +298,9 @@ function PdfUpload({ lineItemId, onConfirm }: { lineItemId: number; onConfirm: (
     return (
       <div className="space-y-2 text-xs">
         <p className="font-medium">Check the extracted values before using them:</p>
-        <p>{x.product_name} · {x.manufacturer} · {x.document_code} · per {x.declared_unit_amount} {x.declared_unit}{x.density_kg_m3 ? ` · ${x.density_kg_m3} kg/m³` : ''} · valid until {x.valid_until ?? 'unknown'}</p>
-        <table className="rounded border bg-white"><tbody>{x.stages.map((s) => <tr key={s.stage}><td className="px-2">{s.stage}</td><td className="px-2 text-right tabular-nums">{s.gwp_total}</td><td className="px-2 text-gray-500">p. {s.page ?? '?'}</td></tr>)}</tbody></table>
+        <p>{x.product_name} · {x.manufacturer} · {x.document_code} · per {x.declared_unit_amount} {x.declared_unit}{x.density_kg_m3 ? ` · ${x.density_kg_m3} kg/m³` : ''} · valid until {x.valid_until ?? 'unknown'}{epdMeta(x.program_operator, x.standard)}</p>
+        <div className="flex flex-wrap gap-1"><DataQualityBadges codes={epdDataQuality({ standard: x.standard, validUntil: x.valid_until, specificity: x.specificity }).map((w) => w.code)} /></div>
+        <table className="rounded border bg-white"><tbody>{x.stages.map((s) => <tr key={s.stage}><td className="px-2">{s.stage}</td><td className="px-2 text-right tabular-nums">{s.gwp_total}</td><td className="px-2 text-gray-500">{gwpSplitText(s)}</td><td className="px-2 text-gray-500">p. {s.page ?? '?'}</td></tr>)}</tbody></table>
         <div className="flex gap-2">
           <Button size="sm" onClick={() => onConfirm(result.epdId)}>Values are correct, use this EPD</Button>
           <Button size="sm" variant="ghost" onClick={() => setResult(null)}>Discard</Button>

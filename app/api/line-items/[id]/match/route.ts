@@ -42,7 +42,7 @@ export const POST = handle(async (req: Request, { params }: { params: Promise<{ 
     case 'choose_quarry': {
       const n = normalizeQuarryProduct(await getProduct(body.quarryProductId));
       if (!n) throw new HttpError(422, 'This Quarry product has no GWP data');
-      epdId = await upsertEpd(n.epd, n.stages);
+      epdId = await upsertEpd(n.epd, n.stages, {}, n.gwpSplit);
       status = 'confirmed';
       reasoning = 'Chosen by user.';
       break;
@@ -53,7 +53,7 @@ export const POST = handle(async (req: Request, { params }: { params: Promise<{ 
         throw e instanceof Soda4lcaUnavailableError ? new HttpError(503, e.message) : e;
       });
       if (!n) throw new HttpError(422, 'This soda4LCA dataset has no GWP data');
-      epdId = await upsertEpd(n.epd, n.stages);
+      epdId = await upsertEpd(n.epd, n.stages, {}, n.gwpSplit);
       status = 'confirmed';
       reasoning = 'Chosen by user (soda4LCA).';
       break;

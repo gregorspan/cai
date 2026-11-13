@@ -127,3 +127,30 @@ describe('soda4LCA client (fetch stubbed, no network)', () => {
     for (const c of calls) expect(Object.keys(c.headers)).toEqual(['Accept']);
   });
 });
+
+describe('EPD data model (#4) on the real soda4LCA fixtures', () => {
+  it.each([
+    [CONCRETE_UK, { epdNumber: 'EPD-IES-0011233:002 (S-P-11233)', referenceYear: 2024, publicationDate: '2024-03-27', specificity: 'specific' }],
+    [CONCRETE_HU, { epdNumber: 'EPD-IES-0028617:001', referenceYear: 2026, publicationDate: '2026-02-12', specificity: 'specific' }],
+    [STEEL_MESH, { epdNumber: 'EPD-IES-0011654:002 (S-P-11654)', referenceYear: 2024, publicationDate: '2024-07-05', specificity: 'average' }],
+  ] as const)('%s: scheme, standard, number, year, date, specificity', (uuid, expected) => {
+    const n = normalizeSoda4lcaProcess(bundle(uuid))!;
+    expect(n.epd).toMatchObject({ scheme: 'The International EPD System', standard: 'EN 15804+A2', ...expected });
+  });
+
+  it('reads the GWP split per stage, with the GWP-total stages unchanged', () => {
+    const n = normalizeSoda4lcaProcess(bundle(CONCRETE_UK))!;
+    expect(n.gwpSplit['A1-A3']).toEqual({ fossil: 272, biogenic: 0.101, luluc: 0.0383 });
+    expect(n.gwpSplit.D).toEqual({ fossil: -17.6, biogenic: -0.0539, luluc: -0.0244 });
+    expect(Object.keys(n.gwpSplit).every((s) => s in n.stages)).toBe(true);
+    const steel = normalizeSoda4lcaProcess(bundle(STEEL_MESH))!;
+    expect(steel.gwpSplit['A1-A3']).toEqual({ fossil: 443, biogenic: 6.27, luluc: 1.38 });
+  });
+
+  it('data-quality warnings: the average steel dataset is generic, expired after 2029', () => {
+    const steel = normalizeSoda4lcaProcess(bundle(STEEL_MESH))!;
+    expect(summarizeSoda4lcaCandidate(steel, undefined, '2026-11-13').data_quality).toEqual(['generic']);
+    expect(summarizeSoda4lcaCandidate(steel, undefined, '2030-01-01').data_quality).toEqual(['expired', 'generic']);
+    expect(summarizeSoda4lcaCandidate(normalizeSoda4lcaProcess(bundle(CONCRETE_HU))!, undefined, '2026-11-13').data_quality).toEqual([]);
+  });
+});

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { MAX_PLAUSIBLE_KG_CO2E_PER_KG, type Stage } from '@/lib/calc/engine';
 import { normalizeUnit } from '@/lib/calc/units';
-import { extractStages, type NormalizedEpd } from '@/lib/quarry/normalize';
+import { extractGwpSplit, extractStages, type NormalizedEpd } from '@/lib/quarry/normalize';
+import { epdDataQuality, isoDay, parseEn15804, programOperatorLabel, type EpdSpecificity, type GwpSplit } from '@/lib/epd/quality';
 
 /**
  * Turns a soda4LCA process dataset (ILCD + EPD extension, `?format=json`) plus its
@@ -61,7 +62,10 @@ export const soda4lcaProcessSchema = z
           })
           .passthrough(),
         quantitativeReference: z.object({ referenceToReferenceFlow: z.array(z.number()).default([]) }).partial().passthrough().optional(),
-        time: z.object({ dataSetValidUntil: z.number().optional(), referenceYear: z.number().optional() }).passthrough().optional(),
+        time: z
+          .object({ dataSetValidUntil: z.number().optional(), referenceYear: z.number().optional(), other: other.optional() })
+          .passthrough()
+          .optional(),
         geography: z
           .object({ locationOfOperationSupplyOrProduction: z.object({ location: z.string().optional() }).passthrough().optional() })
           .passthrough()
@@ -71,6 +75,11 @@ export const soda4lcaProcessSchema = z
     modellingAndValidation: z
       .object({
         LCIMethodAndAllocation: z.object({ typeOfDataSet: z.string().optional(), other: other.optional() }).passthrough().optional(),
+        complianceDeclarations: z
+          .object({ compliance: z.array(z.object({ referenceToComplianceSystem: ref.optional() }).passthrough()).default([]) })
+          .partial()
+          .passthrough()
+          .optional(),
       })
       .passthrough()
       .optional(),
@@ -80,6 +89,7 @@ export const soda4lcaProcessSchema = z
           .object({
             dataSetVersion: z.string().optional(),
             registrationNumber: z.string().optional(),
+            referenceToRegistrationAuthority: z.union([langStrings, ref]).optional(),
             referenceToOwnershipOfDataSet: ref.optional(),
           })
           .passthrough()
@@ -219,6 +229,29 @@ export function pickGwpResult(p: Soda4lcaProcess): { result: LciaResult; method:
   return a1 ? { result: a1, method: 'A1' } : null;
 }
 
+const SPLIT_METHODS: Record<keyof GwpSplit, RegExp> = {
+  fossil: /gwp[-\s]?fossil/i,
+  biogenic: /gwp[-\s]?biogenic/i,
+  luluc: /gwp[-\s]?luluc/i,
+};
+
+/** EN 15804 amendment from the compliance declarations, e.g. "EN 15804+A2 (EF 3.0)". */
+export function readStandard(p: Soda4lcaProcess) {
+  for (const c of p.modellingAndValidation?.complianceDeclarations?.compliance ?? []) {
+    const std = parseEn15804(pickLang(c.referenceToComplianceSystem?.shortDescription));
+    if (std) return std;
+  }
+  return null;
+}
+
+/** `publicationDateOfEPD` (epoch ms in the EPD extension) as an ISO date. */
+export function readPublicationDate(p: Soda4lcaProcess): string | null {
+  const v = (p.processInformation.time?.other?.anies ?? []).find((a) => a.name === 'publicationDateOfEPD')?.value;
+  const ms = typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : null;
+  if (ms === null || !Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 /** Reads per-module values of one LCIA result; `scenario` becomes `MODULE:scenario` like Quarry keys. */
 export function readModuleValues(r: LciaResult): { values: Record<string, number>; unit: string | null; parseErrors: string[] } {
   const values: Record<string, number> = {};
@@ -305,8 +338,16 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
   const gwp = pickGwpResult(p);
   if (!gwp) return null;
   const { values, unit: gwpUnit, parseErrors } = readModuleValues(gwp.result);
-  const { stages, notes, flags } = extractStages(values);
+  const { stages, notes, flags, keys } = extractStages(values);
   if (Object.keys(stages).length === 0) return null;
+  const splitRows: Partial<Record<keyof GwpSplit, Record<string, number>>> = {};
+  if (gwp.method === 'A2') {
+    for (const [part, re] of Object.entries(SPLIT_METHODS) as [keyof GwpSplit, RegExp][]) {
+      const r = (p.LCIAResults?.LCIAResult ?? []).find((x) => re.test(methodName(x)));
+      if (r) splitRows[part] = readModuleValues(r).values;
+    }
+  }
+  const gwpSplit = extractGwpSplit(keys, splitRows);
 
   const info = p.processInformation.dataSetInformation;
   const uuid = info.UUID;
@@ -339,6 +380,13 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
   const subType =
     (p.modellingAndValidation?.LCIMethodAndAllocation?.other?.anies ?? []).find((a) => a.name === 'subType')?.value ?? null;
   const dataType = (typeof subType === 'string' ? subType : p.modellingAndValidation?.LCIMethodAndAllocation?.typeOfDataSet ?? '').toLowerCase();
+  const specificity: EpdSpecificity | null = dataType.includes('specific')
+    ? 'specific'
+    : dataType.includes('average')
+      ? 'average'
+      : dataType.includes('generic') || dataType.includes('template')
+        ? 'generic'
+        : null;
   if (dataType.includes('average')) flags.push('link_average');
   else if (dataType.includes('generic') || dataType.includes('template')) flags.push('generic_dataset');
   else if (dataType.includes('representative')) flags.push('representative_dataset');
@@ -377,6 +425,14 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       pdfPage: null,
       documentCode: pub?.registrationNumber?.trim() || null,
       qualityFlags: [...new Set(flags)].sort(),
+      scheme: programOperatorLabel(
+        pickLang(Array.isArray(pub?.referenceToRegistrationAuthority) ? pub.referenceToRegistrationAuthority : pub?.referenceToRegistrationAuthority?.shortDescription)
+      ),
+      epdNumber: pub?.registrationNumber?.trim() || null,
+      standard: readStandard(p) ?? (gwp.method === 'A1' ? 'EN 15804+A1' : 'EN 15804+A2'),
+      referenceYear: p.processInformation.time?.referenceYear ?? null,
+      publicationDate: readPublicationDate(p),
+      specificity,
       rawJson: {
         soda4lca_uuid: uuid,
         soda4lca_version: version,
@@ -392,12 +448,13 @@ export function normalizeSoda4lcaProcess(input: NormalizeSoda4lcaInput): Soda4lc
       },
     },
     stages: stages as Partial<Record<Stage, number>>,
+    gwpSplit,
     notes,
   };
 }
 
 /** Compact candidate summary for the matching prompt (same fields as the Quarry summary). */
-export function summarizeSoda4lcaCandidate(n: Soda4lcaNormalizedEpd, item?: Soda4lcaSearchItem) {
+export function summarizeSoda4lcaCandidate(n: Soda4lcaNormalizedEpd, item?: Soda4lcaSearchItem, today: string = isoDay()) {
   const raw = n.epd.rawJson as { location?: string | null };
   return {
     id: `soda4lca:${n.epd.externalId}`,
@@ -412,5 +469,8 @@ export function summarizeSoda4lcaCandidate(n: Soda4lcaNormalizedEpd, item?: Soda
     a1a3_gwp: n.stages['A1-A3'] ?? null,
     valid_until: n.epd.validUntil,
     quality_flags: n.epd.qualityFlags,
+    scheme: n.epd.scheme,
+    standard: n.epd.standard,
+    data_quality: epdDataQuality(n.epd, today).map((w) => w.code),
   };
 }

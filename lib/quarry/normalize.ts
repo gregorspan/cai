@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_PLAUSIBLE_KG_CO2E_PER_KG, STAGES, type Stage } from '@/lib/calc/engine';
 import { normalizeUnit } from '@/lib/calc/units';
+import { epdDataQuality, isoDay, parseEn15804, programOperatorLabel, type En15804Standard, type EpdSpecificity, type GwpSplit } from '@/lib/epd/quality';
 
 /**
  * Turns a Quarry `get_product` answer into one `epds` row + `epd_stage_values` rows.
@@ -35,6 +36,10 @@ const quarryDocument = z.object({
   valid_until: z.string().nullish(),
   validity: z.string().nullish(),
   presence: z.string().nullish(),
+  /** Not in the captured get_product answers; read when Quarry sends it (get_document names an operator). */
+  operator: z.union([z.string(), z.object({ name: z.string() }).passthrough()]).nullish(),
+  standard: z.string().nullish(),
+  reference_year: z.number().int().nullish(),
   declared_unit: z
     .object({
       amount: z.number().nullish(),
@@ -122,9 +127,17 @@ export type NormalizedEpd = {
     pdfPage: null;
     documentCode: string | null;
     qualityFlags: string[];
+    scheme: string | null;
+    epdNumber: string | null;
+    standard: En15804Standard | null;
+    referenceYear: number | null;
+    publicationDate: string | null;
+    specificity: EpdSpecificity | null;
     rawJson: unknown;
   };
   stages: Partial<Record<Stage, number>>;
+  /** GWP split per stage, only for stages in `stages` whose split is printed. Never used by the engine. */
+  gwpSplit: Partial<Record<Stage, GwpSplit>>;
   notes: string[];
 };
 
@@ -150,34 +163,40 @@ function canonicalModule(key: string): { base: string; scenario: string | null }
   return { base: mod, scenario: scenario ?? null };
 }
 
-function gwpRow(block: z.infer<typeof climateBlock>) {
-  return block.rows.find((r) => r.key.toLowerCase() === 'gwp-total');
+function gwpRow(block: z.infer<typeof climateBlock>, key = 'gwp-total') {
+  return block.rows.find((r) => r.key.toLowerCase() === key);
 }
+
+const SPLIT_KEYS = { fossil: 'gwp-fossil', biogenic: 'gwp-biogenic', luluc: 'gwp-luluc' } as const;
 
 /** Extracts per-stage GWP-total values from one climate row. */
 export function extractStages(values: Record<string, number | null>): {
   stages: Partial<Record<Stage, number>>;
   notes: string[];
   flags: string[];
+  /** The raw module keys each stage value was read from (several when A1+A2+A3 were summed). */
+  keys: Partial<Record<Stage, string[]>>;
 } {
-  const direct = new Map<string, number>();
-  const scenarios = new Map<string, { scenario: string; value: number }[]>();
+  const direct = new Map<string, { key: string; value: number }>();
+  const scenarios = new Map<string, { key: string; scenario: string; value: number }[]>();
   for (const [k, v] of Object.entries(values)) {
     if (v === null || v === undefined || !Number.isFinite(v)) continue;
     const { base, scenario } = canonicalModule(k);
     if (scenario) {
-      scenarios.set(base, [...(scenarios.get(base) ?? []), { scenario, value: v }]);
+      scenarios.set(base, [...(scenarios.get(base) ?? []), { key: k, scenario, value: v }]);
     } else {
-      direct.set(base, v);
+      direct.set(base, { key: k, value: v });
     }
   }
   const stages: Partial<Record<Stage, number>> = {};
+  const keys: Partial<Record<Stage, string[]>> = {};
   const notes: string[] = [];
   const flags: string[] = [];
 
   for (const stage of STAGES) {
     if (direct.has(stage)) {
-      stages[stage] = direct.get(stage)!;
+      stages[stage] = direct.get(stage)!.value;
+      keys[stage] = [direct.get(stage)!.key];
       continue;
     }
     const sc = scenarios.get(stage);
@@ -185,6 +204,7 @@ export function extractStages(values: Record<string, number | null>): {
       // Deterministic, conservative choice: the highest value (least credit / most emissions).
       const chosen = [...sc].sort((a, b) => b.value - a.value || a.scenario.localeCompare(b.scenario))[0];
       stages[stage] = chosen.value;
+      keys[stage] = [chosen.key];
       notes.push(
         `${stage}: scenario "${chosen.scenario}" used (highest of ${sc.map((s) => s.scenario).join(', ')})`
       );
@@ -192,14 +212,54 @@ export function extractStages(values: Record<string, number | null>): {
     }
   }
   if (stages['A1-A3'] === undefined && direct.has('A1') && direct.has('A2') && direct.has('A3')) {
-    stages['A1-A3'] = direct.get('A1')! + direct.get('A2')! + direct.get('A3')!;
+    stages['A1-A3'] = direct.get('A1')!.value + direct.get('A2')!.value + direct.get('A3')!.value;
+    keys['A1-A3'] = [direct.get('A1')!.key, direct.get('A2')!.key, direct.get('A3')!.key];
     notes.push('A1-A3 = A1 + A2 + A3 (printed separately)');
     flags.push('a1a3_summed');
   }
-  return { stages, notes, flags };
+  return { stages, notes, flags, keys };
 }
 
+/**
+ * Reads GWP-fossil / -biogenic / -luluc for the stages already taken from GWP-total, from the same
+ * module keys (so the same scenario, and the same A1+A2+A3 sum). A part is null unless every key is printed.
+ */
+export function extractGwpSplit(
+  keys: Partial<Record<Stage, string[]>>,
+  rows: Partial<Record<keyof GwpSplit, Record<string, number | null>>>
+): Partial<Record<Stage, GwpSplit>> {
+  const out: Partial<Record<Stage, GwpSplit>> = {};
+  const part = (values: Record<string, number | null> | undefined, ks: string[]): number | null => {
+    if (!values) return null;
+    let sum = 0;
+    for (const k of ks) {
+      const v = values[k];
+      if (v === null || v === undefined || !Number.isFinite(v)) return null;
+      sum += v;
+    }
+    return sum;
+  };
+  for (const stage of STAGES) {
+    const ks = keys[stage];
+    if (!ks?.length) continue;
+    const split: GwpSplit = { fossil: part(rows.fossil, ks), biogenic: part(rows.biogenic, ks), luluc: part(rows.luluc, ks) };
+    if (split.fossil !== null || split.biogenic !== null || split.luluc !== null) out[stage] = split;
+  }
+  return out;
+}
+
+/** Program operator from the registry the document was read from (Quarry `sources[].source_id`) or its operator field. */
+function pickScheme(product: QuarryProduct, doc: QuarryDocument): string | null {
+  const op = typeof doc.operator === 'string' ? doc.operator : doc.operator?.name;
+  if (op) return programOperatorLabel(op);
+  const src = product.sources.find((s) => s.url && s.source_id) ?? product.sources.find((s) => s.source_id);
+  return programOperatorLabel(src?.source_id);
+}
+
+const LINK_SPECIFICITY: Record<string, EpdSpecificity> = { exact: 'specific', average: 'average' };
+
 type DocLink = QuarryProduct['documents'][number];
+type QuarryDocument = z.infer<typeof quarryDocument>;
 
 function rankDocument(d: DocLink): number {
   if (d.link_status === 'mismatch') return -1;
@@ -258,8 +318,15 @@ export function normalizeQuarryProduct(input: unknown): NormalizedEpd | null {
   const block = pickClimateBlock(product, link);
   if (!block) return null;
   const row = gwpRow(block)!;
-  const { stages, notes, flags } = extractStages(row.values);
+  const { stages, notes, flags, keys } = extractStages(row.values);
   if (Object.keys(stages).length === 0) return null;
+  const splitRows = Object.fromEntries(
+    Object.entries(SPLIT_KEYS).flatMap(([part, key]) => {
+      const r = gwpRow(block, key);
+      return r ? [[part, r.values]] : [];
+    })
+  ) as Partial<Record<keyof GwpSplit, Record<string, number | null>>>;
+  const gwpSplit = extractGwpSplit(keys, splitRows);
 
   const doc = link.document;
   const du = doc.declared_unit;
@@ -306,6 +373,14 @@ export function normalizeQuarryProduct(input: unknown): NormalizedEpd | null {
       pdfPage: null,
       documentCode: doc.code ?? null,
       qualityFlags: [...new Set(flags)].sort(),
+      scheme: pickScheme(product, doc),
+      epdNumber: doc.code ?? null,
+      // Only +A2 declares the GWP split, so printed split rows prove +A2. Otherwise only an explicit field counts.
+      standard: parseEn15804(doc.standard) ?? (Object.keys(splitRows).length ? 'EN 15804+A2' : null),
+      referenceYear: doc.reference_year ?? null,
+      // An EPD is valid from its issue date, so Quarry's valid_from is the publication date.
+      publicationDate: doc.valid_from?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null,
+      specificity: LINK_SPECIFICITY[link.link_kind ?? ''] ?? null,
       rawJson: {
         quarry_product_id: product.id,
         quarry_document_id: doc.id,
@@ -321,12 +396,13 @@ export function normalizeQuarryProduct(input: unknown): NormalizedEpd | null {
       },
     },
     stages,
+    gwpSplit,
     notes,
   };
 }
 
 /** Compact candidate summary for the matching prompt. */
-export function summarizeCandidate(input: unknown) {
+export function summarizeCandidate(input: unknown, today: string = isoDay()) {
   const product = quarryProductSchema.parse(input);
   const n = normalizeQuarryProduct(product);
   return {
@@ -342,5 +418,8 @@ export function summarizeCandidate(input: unknown) {
     a1a3_gwp: n?.stages['A1-A3'] ?? null,
     valid_until: n?.epd.validUntil ?? null,
     quality_flags: n?.epd.qualityFlags ?? ['no_gwp_data'],
+    scheme: n?.epd.scheme ?? null,
+    standard: n?.epd.standard ?? null,
+    data_quality: n ? epdDataQuality({ ...n.epd }, today).map((w) => w.code) : [],
   };
 }

@@ -10,6 +10,7 @@ import { OptimizePanel } from './optimize-panel';
 import { ReceiptPanel } from './receipt-panel';
 import { NewVersionForm } from './new-version-form';
 import { cn } from '@/lib/utils';
+import { epdDataQuality, isoDay } from '@/lib/epd/quality';
 import { Term } from '@/components/carbon/term';
 import { ModelViewer, type ViewerElement } from '@/components/carbon/model-viewer';
 
@@ -59,6 +60,7 @@ export default async function VariantPage({
   const vq = !v.isLatest && v.version ? `&v=${v.version.versionNumber}` : '';
   const latestNumber = v.versions[0]?.versionNumber ?? null;
 
+  const today = isoDay();
   const rows: MaterialRow[] = result.lines.map((l) => {
     const m = v.data.matchRows.get(l.lineItemId);
     const line = v.data.lineRows.find((x) => x.id === l.lineItemId)!;
@@ -76,7 +78,7 @@ export default async function VariantPage({
       confidence: m?.confidence ?? null,
       reasoning: m?.reasoning ?? null,
       epd: epd
-        ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: epd.qualityFlags, validUntil: epd.validUntil, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage }
+        ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: epd.qualityFlags, validUntil: epd.validUntil, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage, scheme: epd.scheme, standard: epd.standard, warnings: epdDataQuality(epd, today).map((w) => w.code) }
         : null,
       conversion: l.conversion.note || m?.conversionNote || null,
       factor: l.conversion.factor,

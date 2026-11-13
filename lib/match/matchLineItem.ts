@@ -214,7 +214,7 @@ export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
       summary: { ...c.summary, id: String(c.summary.id) },
       resolve: async () => {
         const n = normalizeQuarryProduct(c.raw);
-        return n ? upsertEpd(n.epd, n.stages) : null;
+        return n ? upsertEpd(n.epd, n.stages, {}, n.gwpSplit) : null;
       },
     }));
   } catch (e) {
@@ -228,7 +228,7 @@ export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
       const found = await soda4lcaCandidates(queries);
       if (found.length) {
         epdSource = 'soda4lca';
-        candidates = found.map((c) => ({ summary: c.summary, resolve: () => upsertEpd(c.normalized.epd, c.normalized.stages) }));
+        candidates = found.map((c) => ({ summary: c.summary, resolve: () => upsertEpd(c.normalized.epd, c.normalized.stages, {}, c.normalized.gwpSplit) }));
       }
     } catch (e) {
       if (!(e instanceof Soda4lcaUnavailableError)) throw e;

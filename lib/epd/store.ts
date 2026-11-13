@@ -4,13 +4,20 @@ import { epdStageValues, epds, type Epd, type EpdSource } from '@/lib/db/schema'
 import type { EngineEpd, Stage } from '@/lib/calc/engine';
 import type { NormalizedEpd } from '@/lib/quarry/normalize';
 import { tokens } from '@/lib/text/similarity';
+import { epdDataQuality, isoDay, type GwpSplit } from './quality';
 
-export type EpdWithStages = Epd & { stages: Partial<Record<Stage, number>>; stagePages: Partial<Record<Stage, number | null>> };
+export type EpdWithStages = Epd & {
+  stages: Partial<Record<Stage, number>>;
+  stagePages: Partial<Record<Stage, number | null>>;
+  /** Only stages with at least one printed split part (#4). */
+  gwpSplit: Partial<Record<Stage, GwpSplit>>;
+};
 
 export async function upsertEpd(
   epd: Omit<NormalizedEpd['epd'], 'source' | 'pdfPage'> & { source: EpdSource; pdfPage: number | null; teamId?: number | null; confirmed?: boolean },
   stages: Partial<Record<Stage, number>>,
-  stagePages: Partial<Record<Stage, number | null>> = {}
+  stagePages: Partial<Record<Stage, number | null>> = {},
+  gwpSplit: Partial<Record<Stage, GwpSplit>> = {}
 ): Promise<number> {
   return db.transaction(async (tx) => {
     const values = {
@@ -27,6 +34,12 @@ export async function upsertEpd(
       pdfPage: epd.pdfPage,
       documentCode: epd.documentCode,
       qualityFlags: epd.qualityFlags,
+      scheme: epd.scheme,
+      epdNumber: epd.epdNumber,
+      standard: epd.standard,
+      referenceYear: epd.referenceYear,
+      publicationDate: epd.publicationDate,
+      specificity: epd.specificity,
       teamId: epd.teamId ?? null,
       confirmed: epd.confirmed ?? true,
       rawJson: epd.rawJson as object,
@@ -42,6 +55,9 @@ export async function upsertEpd(
       epdId: row.id,
       stage: stage as Stage,
       gwpTotal: gwp!,
+      gwpFossil: gwpSplit[stage as Stage]?.fossil ?? null,
+      gwpBiogenic: gwpSplit[stage as Stage]?.biogenic ?? null,
+      gwpLuluc: gwpSplit[stage as Stage]?.luluc ?? null,
       pdfPage: stagePages[stage as Stage] ?? null,
     }));
     if (stageRows.length) await tx.insert(epdStageValues).values(stageRows);
@@ -54,12 +70,15 @@ export async function loadEpds(ids: number[]): Promise<Map<number, EpdWithStages
   if (!ids.length) return out;
   const rows = await db.select().from(epds).where(inArray(epds.id, ids));
   const sv = await db.select().from(epdStageValues).where(inArray(epdStageValues.epdId, ids));
-  for (const r of rows) out.set(r.id, { ...r, stages: {}, stagePages: {} });
+  for (const r of rows) out.set(r.id, { ...r, stages: {}, stagePages: {}, gwpSplit: {} });
   for (const s of sv) {
     const e = out.get(s.epdId);
     if (!e) continue;
     e.stages[s.stage] = s.gwpTotal;
     e.stagePages[s.stage] = s.pdfPage;
+    if (s.gwpFossil !== null || s.gwpBiogenic !== null || s.gwpLuluc !== null) {
+      e.gwpSplit[s.stage] = { fossil: s.gwpFossil, biogenic: s.gwpBiogenic, luluc: s.gwpLuluc };
+    }
   }
   return out;
 }
@@ -114,7 +133,7 @@ export async function searchCachedEpds(text: string, teamId: number | null, limi
   return [...map.values()];
 }
 
-export function cacheCandidateSummary(e: EpdWithStages) {
+export function cacheCandidateSummary(e: EpdWithStages, today: string = isoDay()) {
   return {
     id: `cache:${e.id}`,
     epd_source: e.source,
@@ -127,5 +146,8 @@ export function cacheCandidateSummary(e: EpdWithStages) {
     a1a3_gwp: e.stages['A1-A3'] ?? null,
     valid_until: e.validUntil,
     quality_flags: e.qualityFlags,
+    scheme: e.scheme,
+    standard: e.standard,
+    data_quality: epdDataQuality(e, today).map((w) => w.code),
   };
 }

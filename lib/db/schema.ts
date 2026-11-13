@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { QUANTITY_SOURCES, type QuantitySource } from '../import/quantity-source';
+import type { En15804Standard, EpdSpecificity } from '../epd/quality';
 
 export { QUANTITY_SOURCES, type QuantitySource };
 
@@ -300,6 +301,17 @@ export const epds = pgTable(
     pdfPage: integer('pdf_page'),
     documentCode: text('document_code'),
     qualityFlags: text('quality_flags').array().notNull().default([]),
+    /** Program operator / scheme, e.g. IBU, EPD Norge, ITB, ZAG (#4). Null when unknown. */
+    scheme: text('scheme'),
+    /** EPD registration number as printed (#4). */
+    epdNumber: text('epd_number'),
+    /** 'EN 15804+A1' or 'EN 15804+A2' (#4). Null when unknown. */
+    standard: varchar('standard', { length: 16 }).$type<En15804Standard>(),
+    referenceYear: integer('reference_year'),
+    /** ISO date YYYY-MM-DD (#4). */
+    publicationDate: text('publication_date'),
+    /** 'specific' (one manufacturer's product), 'average' (industry/company average) or 'generic' (#4). */
+    specificity: varchar('specificity', { length: 16 }).$type<EpdSpecificity>(),
     /** Team that uploaded a PDF EPD (null for shared Quarry data) */
     teamId: integer('team_id').references(() => teams.id),
     confirmed: boolean('confirmed').notNull().default(true),
@@ -326,6 +338,10 @@ export const epdStageValues = pgTable(
       .references(() => epds.id, { onDelete: 'cascade' }),
     stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
     gwpTotal: num('gwp_total').notNull(),
+    /** EN 15804+A2 split of GWP-total (#4); null when not declared (always for +A1). Not used by the engine. */
+    gwpFossil: num('gwp_fossil'),
+    gwpBiogenic: num('gwp_biogenic'),
+    gwpLuluc: num('gwp_luluc'),
     pdfPage: integer('pdf_page'),
   },
   (t) => [uniqueIndex('epd_stage_uq').on(t.epdId, t.stage)]
