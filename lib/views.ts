@@ -1,0 +1,102 @@
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { redirect, notFound } from 'next/navigation';
+import { db } from '@/lib/db/drizzle';
+import { getUser } from '@/lib/db/queries';
+import { ifcElements, lineItems, materialPrices, matches, projects, receipts, teamMembers, variantModels, variants, epds } from '@/lib/db/schema';
+import { STAGE_GROUPS, type VariantResult } from '@/lib/calc/engine';
+import { getEntitlements } from '@/lib/entitlements';
+import { computeForVariant } from '@/lib/variants/calc';
+import { quarryStatus } from '@/lib/quarry/client';
+
+export async function pageTeam() {
+  const user = await getUser();
+  if (!user) redirect('/sign-in');
+  const [m] = await db.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.userId, user.id)).limit(1);
+  if (!m) redirect('/sign-in');
+  const ent = await getEntitlements(m.teamId);
+  return { user, teamId: m.teamId, ent };
+}
+
+export async function projectsForTeam(teamId: number) {
+  const ps = await db.select().from(projects).where(eq(projects.teamId, teamId)).orderBy(desc(projects.createdAt));
+  const vs = ps.length ? await db.select().from(variants).where(inArray(variants.projectId, ps.map((p) => p.id))) : [];
+  return ps.map((p) => ({ ...p, variants: vs.filter((v) => v.projectId === p.id) }));
+}
+
+export type VariantSummary = {
+  id: number;
+  name: string;
+  status: string;
+  statusMessage: string | null;
+  boqFilename: string | null;
+  ifcFilename: string | null;
+  ifcWarning: string | null;
+  result: VariantResult | null;
+};
+
+export async function projectView(teamId: number, projectId: number, allStages: boolean) {
+  const [project] = await db.select().from(projects).where(and(eq(projects.id, projectId), eq(projects.teamId, teamId)));
+  if (!project) notFound();
+  const vs = await db.select().from(variants).where(eq(variants.projectId, projectId)).orderBy(asc(variants.id));
+  const summaries: VariantSummary[] = [];
+  for (const v of vs) {
+    summaries.push({
+      id: v.id,
+      name: v.name,
+      status: v.status,
+      statusMessage: v.statusMessage,
+      boqFilename: v.boqFilename,
+      ifcFilename: v.ifcFilename,
+      ifcWarning: v.ifcWarning,
+      result: v.status === 'ready' ? (await computeForVariant(v.id, { allStages })).result : null,
+    });
+  }
+  return { project, variants: summaries };
+}
+
+export async function variantView(teamId: number, projectId: number, variantId: number, allStages: boolean) {
+  const [row] = await db
+    .select({ variant: variants, project: projects })
+    .from(variants)
+    .innerJoin(projects, eq(projects.id, variants.projectId))
+    .where(and(eq(variants.id, variantId), eq(projects.id, projectId), eq(projects.teamId, teamId)));
+  if (!row) notFound();
+  const { data, result } = await computeForVariant(variantId, { allStages });
+  const els = await db.select().from(ifcElements).where(eq(ifcElements.variantId, variantId)).orderBy(asc(ifcElements.ifcType), asc(ifcElements.tag));
+  const recs = await db.select().from(receipts).where(eq(receipts.variantId, variantId)).orderBy(desc(receipts.createdAt)).limit(5);
+  const [model] = await db.select({ filename: variantModels.filename }).from(variantModels).where(eq(variantModels.variantId, variantId));
+  return { ...row, data, result, ifcElements: els, receipts: recs, quarry: quarryStatus(), modelFilename: model?.filename ?? null };
+}
+
+export function stageGroupData(result: VariantResult) {
+  return STAGE_GROUPS.map((g) => ({ key: g.key, label: g.label, value: result.byStageGroup[g.key] }));
+}
+
+/** EPDs used by the team's variants, with their prices (settings/prices). */
+export async function pricedMaterials(teamId: number) {
+  const rows = await db
+    .selectDistinct({
+      epdId: epds.id,
+      source: epds.source,
+      externalId: epds.externalId,
+      productName: epds.productName,
+      declaredUnit: epds.declaredUnit,
+      unit: lineItems.unit,
+      material: lineItems.materialText,
+    })
+    .from(matches)
+    .innerJoin(epds, eq(epds.id, matches.epdId))
+    .innerJoin(lineItems, eq(lineItems.id, matches.lineItemId))
+    .innerJoin(variants, eq(variants.id, lineItems.variantId))
+    .innerJoin(projects, eq(projects.id, variants.projectId))
+    .where(eq(projects.teamId, teamId));
+  const prices = await db.select().from(materialPrices).where(eq(materialPrices.teamId, teamId));
+  const seen = new Map<string, { key: string; productName: string; materials: string[]; unit: string; price: number | null }>();
+  for (const r of rows) {
+    const key = `${r.source}:${r.externalId}`;
+    const cur = seen.get(key) ?? { key, productName: r.productName, materials: [], unit: r.unit, price: prices.find((p) => p.materialKey === key)?.eurPerUnit ?? null };
+    if (!cur.materials.includes(r.material)) cur.materials.push(r.material);
+    seen.set(key, cur);
+  }
+  return [...seen.values()].sort((a, b) => a.productName.localeCompare(b.productName));
+}

@@ -1,0 +1,53 @@
+# Decisions and deviations from the spec
+
+Where the spec could not be followed literally, the simplest working option was chosen and recorded here.
+
+## Inputs
+
+1. **Hackathon files** were in `data/IFC modeli/`; copied to `data/hackathon/` (originals kept).
+2. **The BOQ is a per-layer element list, not a classic priced BOQ.** One row per element layer with `GlobalId`, `IfcClass`, thickness, area, volume, density and mass; no code/section/subtotal/unit columns. One line item per row. Quantity = `Prostornina_m3` (m3), else `Povrsina_m2` (m2, windows/doors), else `Masa_kg`. `code` = `Oznaka/Sloj`. The generic header/section/subtotal handling and the LLM column-mapper fallback are implemented and tested on synthetic sheets, but the real files never need them.
+3. **Added `line_items.density_kg_m3`, `ifc_global_id`, `element_type`** (not in the spec table). The BOQ states the designer's density per row; conversions m3→kg/t use it first and fall back to the EPD density. The note on every conversion says which one was used.
+4. **IFC ↔ line linking uses the BOQ's GlobalId** (exact, 44/44 elements per variant). Token-overlap on material names (threshold 0.5) is the fallback for BOQs without GlobalIds. `ifc_elements.line_item_id` is a single FK but an element has several layers, so it points at the element's primary layer and `ifc_elements.link_method` records how it was linked. Receipts list GlobalIds per line from the BOQ GlobalId plus reverse links.
+5. **An IFC that parses but has no building elements** also produces the "BOQ only" warning (web-ifc does not throw on garbage input).
+6. **GFA is not in the files** → `projects.gfa_m2` stays null (per-m² values hidden) until entered on the project page or `pnpm seed:demo --gfa <m²>`.
+
+## Quarry / EPDs
+
+7. **`epds.external_id` = `<quarry product id>:<document id>`**: a product can link several documents; the normalizer picks one deterministically (exact > average > reference link, valid, active, declares A1-A3, lowest id on ties).
+8. **Scenario modules** (`C4:INC`, `D:REC`, …) without a plain module: the **highest** value is used (conservative: most emissions, least credit) and flagged `scenario_choice` with a note.
+9. **`A1-A3` missing but `A1`, `A2`, `A3` printed** → summed in code, flagged `a1a3_summed`.
+10. **Density property outside 5–25 000 kg/m³** (Quarry transcribed `2,237 kg/m3` for concrete) is ignored and flagged `density_implausible`. Never corrected by guessing.
+11. **Climate block choice:** values printed in the document (`origin: document`) over registry values; `disagrees` → flag `registry_document_disagree`.
+12. **Data-quality flags** are stored on `epds.quality_flags` (array) instead of a single flag.
+13. **Candidates for `choose_epd`** need declared unit/stages, which `search_products` does not return, so `get_product` is called for each candidate (5 in parallel, cached 1 h in-process).
+14. **Offline fallback:** if Quarry fails after retries, matching and the "change EPD" search use EPDs already in the DB; offline matches are not written to `match_cache` (so they are re-matched live later). A banner says "Quarry offline, using cached data".
+15. **`epds` from uploaded PDFs** carry `team_id` and `confirmed=false` until the user confirms the extracted values; unconfirmed EPDs are never used in calculations. Quarry EPDs are shared reference data (`team_id` null). `match_cache` is global by normalized material text, as specified; it stores only material-name → public-EPD mappings, no customer quantities.
+
+## LLM (Google Gemini)
+
+16. **The LLM is Google Gemini** (`@google/genai`), not Claude as the spec says, at the user's request. Default model `gemini-3.8-flash` (newest general Flash model the key can access), configurable via `GEMINI_MODEL`. `lib/ai/llm.ts`.
+17. **Forced tool calls** use Gemini function calling with `mode: ANY` + `allowedFunctionNames: [tool]`, so the model can only answer by calling that function. Arguments are validated with zod; one retry on invalid arguments or a 429/5xx.
+18. Thinking level `LOW` for `make_queries` and the column mapper, `MEDIUM` for `choose_epd`, PDF extraction and the optimizer filter.
+19. EPD PDFs are sent as `inlineData` (`application/pdf`, base64).
+
+## Calculation
+
+18. **Totals include `auto` and `confirmed` lines only.** `needs_review` lines (confidence 0.4–0.7 or a failed conversion) are excluded and listed with the reason until confirmed. That keeps unreviewed numbers out of totals.
+20. A failed conversion downgrades `auto`/`confirmed` to `needs_review`; `matches.decided_status` keeps the user's/matcher's decision so recalculation is idempotent.
+19. **m3 → m2 is not converted** (spec lists it as unsupported). Insulation/membrane EPDs declared per m² therefore end up in `needs_review` with the note "no conversion from m3 to m2"; pick an EPD per m3/kg or upload one.
+22. `per_m2` in the receipt is A1-A3 per m² (`per_m2_basis: "A1-A3"`).
+
+## Plans and receipts
+
+20. **Free plan "A1-A3 only"** is applied by stripping other stages before computing (UI, comparison and receipts). Free receipts set `stage_scope: "A1-A3"`, `signed: false`, `signature_note: "unsigned – free plan"` and no HMAC; the verifier compares only A1-A3 for them and reports them as unsigned.
+21. **Studio = any team with subscription status `active`/`trialing`** (the starter stores one subscription per team). `getEntitlements(teamId)` in `lib/entitlements.ts` is the single source.
+25. The free variant limit (3) counts variants across the team (the free plan has one project anyway).
+22. **Receipt download / verify link are capability URLs** (`?r=<id>&k=<sha256>`), so `/verify` works without login. The paid PDF is offered only when the uploaded payload hashes to a stored receipt.
+23. **Verification PDF** is rendered by a ~100-line text-only PDF writer (`lib/pdf/simple.ts`) instead of adding a PDF dependency.
+28. `pnpm seed:demo --studio` marks the demo team as `trialing` locally so the optimizer can be demoed without Stripe; never use in production.
+
+## Dependencies
+
+29. `xlsx` is installed from the SheetJS CDN (0.20.3); the npm `xlsx@0.18.5` has known advisories and is unmaintained on npm.
+30. `zod` bumped `3.24 → 3.25` (MCP SDK imports `zod/v4`); the v3 API used by the starter is unchanged.
+31. `web-ifc` is a `serverExternalPackages` entry and its WASM path is set explicitly to `node_modules/web-ifc/` (override with `WEB_IFC_WASM_DIR`).

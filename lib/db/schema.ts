@@ -5,6 +5,13 @@ import {
   text,
   timestamp,
   integer,
+  numeric,
+  jsonb,
+  boolean,
+  real,
+  uniqueIndex,
+  index,
+  customType,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -140,3 +147,242 @@ export enum ActivityType {
   INVITE_TEAM_MEMBER = 'INVITE_TEAM_MEMBER',
   ACCEPT_INVITATION = 'ACCEPT_INVITATION',
 }
+
+// ---------------------------------------------------------------------------
+// CarbonArchitect AI
+// numeric columns use mode 'number' (double precision in JS); full precision is
+// stored, rounding happens only in the UI.
+// ---------------------------------------------------------------------------
+
+const num = (name: string) => numeric(name, { mode: 'number' });
+
+export const projects = pgTable(
+  'projects',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    name: varchar('name', { length: 200 }).notNull(),
+    buildingType: varchar('building_type', { length: 100 }),
+    gfaM2: num('gfa_m2'),
+    createdBy: integer('created_by').references(() => users.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('projects_team_idx').on(t.teamId)]
+);
+
+export const VARIANT_STATUSES = ['uploaded', 'matching', 'ready', 'error'] as const;
+export type VariantStatus = (typeof VARIANT_STATUSES)[number];
+
+export const variants = pgTable(
+  'variants',
+  {
+    id: serial('id').primaryKey(),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 200 }).notNull(),
+    ifcFilename: text('ifc_filename'),
+    boqFilename: text('boq_filename'),
+    status: varchar('status', { length: 20 }).$type<VariantStatus>().notNull().default('uploaded'),
+    statusMessage: text('status_message'),
+    ifcWarning: text('ifc_warning'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('variants_project_idx').on(t.projectId)]
+);
+
+export const UNITS = ['m3', 'm2', 'm', 'kg', 't', 'pcs'] as const;
+export type Unit = (typeof UNITS)[number];
+
+export const lineItems = pgTable(
+  'line_items',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    rowIndex: integer('row_index').notNull(),
+    code: text('code'),
+    description: text('description').notNull(),
+    materialText: text('material_text').notNull(),
+    quantity: num('quantity').notNull(),
+    unit: varchar('unit', { length: 8 }).$type<Unit>().notNull(),
+    rawUnit: text('raw_unit'),
+    thicknessM: num('thickness_m'),
+    /** Density stated in the BOQ (Gostota_kg_m3); see docs/DECISIONS.md */
+    densityKgM3: num('density_kg_m3'),
+    /** IFC GlobalId stated in the BOQ row, if any */
+    ifcGlobalId: text('ifc_global_id'),
+    elementType: text('element_type'),
+    rawJson: jsonb('raw_json').notNull(),
+  },
+  (t) => [index('line_items_variant_idx').on(t.variantId)]
+);
+
+export const ifcElements = pgTable(
+  'ifc_elements',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    globalId: text('global_id').notNull(),
+    ifcType: text('ifc_type').notNull(),
+    name: text('name'),
+    tag: text('tag'),
+    materialNames: text('material_names').array().notNull(),
+    volumeM3: num('volume_m3'),
+    areaM2: num('area_m2'),
+    lineItemId: integer('line_item_id').references(() => lineItems.id, { onDelete: 'set null' }),
+    linkMethod: varchar('link_method', { length: 20 }),
+  },
+  (t) => [index('ifc_elements_variant_idx').on(t.variantId)]
+);
+
+export const EPD_SOURCES = ['quarry', 'pdf', 'fallback'] as const;
+export type EpdSource = (typeof EPD_SOURCES)[number];
+
+export const epds = pgTable(
+  'epds',
+  {
+    id: serial('id').primaryKey(),
+    source: varchar('source', { length: 20 }).$type<EpdSource>().notNull(),
+    externalId: text('external_id').notNull(),
+    productName: text('product_name').notNull(),
+    manufacturer: text('manufacturer'),
+    category: text('category'),
+    declaredUnit: text('declared_unit').notNull(),
+    declaredUnitAmount: num('declared_unit_amount').notNull().default(1),
+    densityKgM3: num('density_kg_m3'),
+    validUntil: text('valid_until'),
+    sourceUrl: text('source_url'),
+    pdfPage: integer('pdf_page'),
+    documentCode: text('document_code'),
+    qualityFlags: text('quality_flags').array().notNull().default([]),
+    /** Team that uploaded a PDF EPD (null for shared Quarry data) */
+    teamId: integer('team_id').references(() => teams.id),
+    confirmed: boolean('confirmed').notNull().default(true),
+    rawJson: jsonb('raw_json').notNull(),
+    fetchedAt: timestamp('fetched_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('epds_source_external_uq').on(t.source, t.externalId)]
+);
+
+export const STAGES = [
+  'A1-A3', 'A4', 'A5',
+  'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7',
+  'C1', 'C2', 'C3', 'C4',
+  'D',
+] as const;
+export type Stage = (typeof STAGES)[number];
+
+export const epdStageValues = pgTable(
+  'epd_stage_values',
+  {
+    id: serial('id').primaryKey(),
+    epdId: integer('epd_id')
+      .notNull()
+      .references(() => epds.id, { onDelete: 'cascade' }),
+    stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
+    gwpTotal: num('gwp_total').notNull(),
+    pdfPage: integer('pdf_page'),
+  },
+  (t) => [uniqueIndex('epd_stage_uq').on(t.epdId, t.stage)]
+);
+
+export const matchCache = pgTable('match_cache', {
+  normalizedMaterialText: text('normalized_material_text').primaryKey(),
+  epdId: integer('epd_id').references(() => epds.id, { onDelete: 'cascade' }),
+  confidence: real('confidence').notNull(),
+  reasoning: text('reasoning'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const MATCH_STATUSES = ['auto', 'confirmed', 'rejected', 'needs_review', 'no_match'] as const;
+export type MatchStatus = (typeof MATCH_STATUSES)[number];
+
+export const matches = pgTable('matches', {
+  id: serial('id').primaryKey(),
+  lineItemId: integer('line_item_id')
+    .notNull()
+    .unique()
+    .references(() => lineItems.id, { onDelete: 'cascade' }),
+  epdId: integer('epd_id').references(() => epds.id),
+  confidence: real('confidence').notNull().default(0),
+  conversionFactor: num('conversion_factor'),
+  conversionNote: text('conversion_note'),
+  reasoning: text('reasoning'),
+  status: varchar('status', { length: 20 }).$type<MatchStatus>().notNull(),
+  /** status chosen by matching/user, before conversion checks downgrade it */
+  decidedStatus: varchar('decided_status', { length: 20 }).$type<MatchStatus>(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export const results = pgTable(
+  'results',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    lineItemId: integer('line_item_id')
+      .notNull()
+      .references(() => lineItems.id, { onDelete: 'cascade' }),
+    stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
+    kgCo2e: num('kg_co2e').notNull(),
+    calcVersion: varchar('calc_version', { length: 20 }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('results_variant_idx').on(t.variantId)]
+);
+
+export const materialPrices = pgTable(
+  'material_prices',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id),
+    materialKey: text('material_key').notNull(),
+    unit: varchar('unit', { length: 8 }).notNull(),
+    eurPerUnit: num('eur_per_unit').notNull(),
+  },
+  (t) => [uniqueIndex('material_prices_team_key_uq').on(t.teamId, t.materialKey)]
+);
+
+export const receipts = pgTable('receipts', {
+  id: serial('id').primaryKey(),
+  variantId: integer('variant_id')
+    .notNull()
+    .references(() => variants.id, { onDelete: 'cascade' }),
+  payload: jsonb('payload').notNull(),
+  sha256: text('sha256').notNull(),
+  hmac: text('hmac'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  verifyPaid: boolean('verify_paid').notNull().default(false),
+});
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** The uploaded IFC model, kept so it can be shown in 3D. One per variant. */
+export const variantModels = pgTable('variant_models', {
+  variantId: integer('variant_id')
+    .primaryKey()
+    .references(() => variants.id, { onDelete: 'cascade' }),
+  filename: text('filename').notNull(),
+  data: bytea('data').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export type Project = typeof projects.$inferSelect;
+export type Variant = typeof variants.$inferSelect;
+export type LineItem = typeof lineItems.$inferSelect;
+export type NewLineItem = typeof lineItems.$inferInsert;
+export type IfcElement = typeof ifcElements.$inferSelect;
+export type Epd = typeof epds.$inferSelect;
+export type NewEpd = typeof epds.$inferInsert;
+export type EpdStageValue = typeof epdStageValues.$inferSelect;
+export type Match = typeof matches.$inferSelect;
+export type Receipt = typeof receipts.$inferSelect;
