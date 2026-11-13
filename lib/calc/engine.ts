@@ -57,8 +57,27 @@ export type EngineEpd = {
   pdfPage?: number | null;
   /** Only declared stages are present. A missing key means "not declared", never zero. */
   stages: Partial<Record<Stage, number>>;
+  /**
+   * EN 15804+A2 split of GWP-total per stage (decision 50). Used only by the biogenic toggle
+   * (issue #7); a missing stage or a null part means the EPD does not declare it.
+   */
+  split?: Partial<Record<Stage, GwpSplitParts>>;
   qualityFlags?: string[];
 };
+
+export type GwpSplitParts = { fossil: number | null; biogenic: number | null; luluc: number | null };
+
+/**
+ * Calculation options. `includeBiogenic` is the "Include biogenic carbon" toggle (issue #7):
+ *   true (default): every stage uses GWP-total (what is stored, signed and compared)
+ *   false: a line whose EPD declares the GWP split uses GWP-fossil + GWP-luluc
+ * Lines without a usable split use GWP-total either way and are labelled
+ * "biogenic data not available".
+ */
+export type CalcOptions = { includeBiogenic?: boolean };
+
+/** `partial`: a layered line where only some layers have a usable split. */
+export type BiogenicData = 'split' | 'not_available' | 'partial';
 
 export type EngineLine = {
   lineItemId: number;
@@ -94,7 +113,17 @@ export type EngineLayer = {
   match: EngineLine['match'];
 };
 
-export type StageResult = { stage: Stage; gwpPerDeclaredUnit: number; kgCo2e: number };
+export type StageResult = {
+  stage: Stage;
+  /** value used: GWP-total, or GWP-fossil + GWP-luluc with biogenic carbon excluded */
+  gwpPerDeclaredUnit: number;
+  kgCo2e: number;
+  /**
+   * Biogenic part in kg CO₂e (GWP-total − GWP-fossil − GWP-luluc), reported whether or not it is
+   * counted; null when the line has no usable split.
+   */
+  biogenicKgCo2e: number | null;
+};
 
 export type LineResult = {
   lineItemId: number;
@@ -121,6 +150,10 @@ export type LineResult = {
   a1a3: number | null;
   aToC: number | null;
   d: number | null;
+  /** Whether the EPD(s) declare a usable GWP split; without one GWP-total is used either way. */
+  biogenicData: BiogenicData;
+  /** "biogenic data not available (…)" when `biogenicData` is not `split` */
+  biogenicNote: string | null;
   /** Only on lines calculated per layer: one result per layer, in layer order. */
   layers?: LayerResult[];
 };
@@ -129,8 +162,38 @@ export type LayerResult = Omit<LineResult, 'layers'> & { layerId: number; layerI
 
 const INCLUDED_STATUSES: MatchStatus[] = ['auto', 'confirmed'];
 
-export function computeLine(line: EngineLine): LineResult {
-  if (line.layers?.length) return computeLayeredLine(line, line.layers);
+/** The text every line without a usable GWP split is labelled with. */
+export const BIOGENIC_NOT_AVAILABLE = 'biogenic data not available';
+
+/**
+ * Whether an EPD's GWP split can be used for the biogenic toggle: every declared stage needs
+ * GWP-fossil and GWP-luluc, and the split must not be flagged inconsistent. All or nothing per
+ * EPD, so a line never mixes GWP-total in one stage with fossil + luluc in another (that would
+ * drop the A1–A3 uptake but keep the C3/C4 release, or the other way round).
+ */
+export function gwpSplitStatus(
+  epd: Pick<EngineEpd, 'stages' | 'split' | 'qualityFlags'>
+): { usable: true } | { usable: false; note: string } {
+  const declared = STAGES.filter((s) => Number.isFinite(epd.stages[s]));
+  if ((epd.qualityFlags ?? []).includes('gwp_split_inconsistent')) {
+    return { usable: false, note: `${BIOGENIC_NOT_AVAILABLE} (the EPD's GWP split is inconsistent; GWP-total used)` };
+  }
+  const missing = declared.filter((s) => {
+    const p = epd.split?.[s];
+    return !p || !Number.isFinite(p.fossil) || !Number.isFinite(p.luluc);
+  });
+  if (!declared.length || missing.length === declared.length) {
+    return { usable: false, note: `${BIOGENIC_NOT_AVAILABLE} (the EPD has no GWP split; GWP-total used)` };
+  }
+  if (missing.length) {
+    return { usable: false, note: `${BIOGENIC_NOT_AVAILABLE} (no GWP split for ${missing.join(', ')}; GWP-total used)` };
+  }
+  return { usable: true };
+}
+
+export function computeLine(line: EngineLine, opts: CalcOptions = {}): LineResult {
+  if (line.layers?.length) return computeLayeredLine(line, line.layers, opts);
+  const includeBiogenic = opts.includeBiogenic ?? true;
   const base = {
     lineItemId: line.lineItemId,
     rowIndex: line.rowIndex,
@@ -161,6 +224,8 @@ export function computeLine(line: EngineLine): LineResult {
     a1a3: null,
     aToC: null,
     d: null,
+    biogenicData: 'not_available',
+    biogenicNote: null,
     ...extra,
   });
 
@@ -193,11 +258,25 @@ export function computeLine(line: EngineLine): LineResult {
   }
 
   const qtyDu = line.quantity * conv.factor;
+  const split = gwpSplitStatus(epd);
   const stages: StageResult[] = [];
+  let a1a3Total: number | null = null;
   for (const stage of STAGES) {
     const v = epd.stages[stage];
     if (v === undefined || v === null || !Number.isFinite(v)) continue;
-    stages.push({ stage, gwpPerDeclaredUnit: v, kgCo2e: (qtyDu * v) / epd.declaredUnitAmount });
+    const kg = (value: number) => (qtyDu * value) / epd.declaredUnitAmount;
+    if (stage === 'A1-A3') a1a3Total = kg(v);
+    const p = split.usable ? epd.split![stage]! : null;
+    // Biogenic part = GWP-total − (GWP-fossil + GWP-luluc), so the two parts always add up to
+    // the GWP-total that is stored and signed (decision 68).
+    const nonBiogenic = p ? p.fossil! + p.luluc! : null;
+    const used = nonBiogenic !== null && !includeBiogenic ? nonBiogenic : v;
+    stages.push({
+      stage,
+      gwpPerDeclaredUnit: used,
+      kgCo2e: kg(used),
+      biogenicKgCo2e: nonBiogenic !== null ? kg(v - nonBiogenic) : null,
+    });
   }
   const sum = (filter: (s: Stage) => boolean) => {
     const hits = stages.filter((s) => filter(s.stage));
@@ -217,14 +296,17 @@ export function computeLine(line: EngineLine): LineResult {
     a1a3: sum((s) => s === 'A1-A3'),
     aToC: sum((s) => s !== 'D'),
     d: sum((s) => s === 'D'),
+    biogenicData: split.usable ? 'split' : 'not_available',
+    biogenicNote: split.usable ? null : split.note,
   };
 
   if ((epd.qualityFlags ?? []).includes('gwp_implausible')) {
     return { ...result, included: false, effectiveStatus: 'needs_review', exclusionReason: 'EPD flagged gwp_implausible (declared unit likely wrong in the source); choose another EPD' };
   }
+  // The guard always checks GWP-total, so whether a line counts never depends on the toggle.
   const massKg = lineMassKg(line);
-  if (massKg && result.a1a3 !== null && Math.abs(result.a1a3 / massKg) > MAX_PLAUSIBLE_KG_CO2E_PER_KG) {
-    const perKg = result.a1a3 / massKg;
+  if (massKg && a1a3Total !== null && Math.abs(a1a3Total / massKg) > MAX_PLAUSIBLE_KG_CO2E_PER_KG) {
+    const perKg = a1a3Total / massKg;
     return {
       ...result,
       included: false,
@@ -252,7 +334,7 @@ export function computeLine(line: EngineLine): LineResult {
  * The line is counted only when every layer is counted; otherwise it is excluded with the first
  * failing layer's reason, so a half-matched build-up never enters the total.
  */
-function computeLayeredLine(line: EngineLine, layers: EngineLayer[]): LineResult {
+function computeLayeredLine(line: EngineLine, layers: EngineLayer[], opts: CalcOptions): LineResult {
   const parts: LayerResult[] = [...layers]
     .sort((a, b) => a.layerIndex - b.layerIndex)
     .map((l) => ({
@@ -267,7 +349,7 @@ function computeLayeredLine(line: EngineLine, layers: EngineLayer[]): LineResult
         thicknessM: l.thicknessM ?? null,
         densityKgM3: l.densityKgM3 ?? null,
         match: l.match,
-      }),
+      }, opts),
       layerId: l.layerId,
       layerIndex: l.layerIndex,
     }));
@@ -276,8 +358,19 @@ function computeLayeredLine(line: EngineLine, layers: EngineLayer[]): LineResult
   for (const stage of STAGES) {
     const hits = parts.flatMap((p) => p.stages.filter((s) => s.stage === stage));
     // gwpPerDeclaredUnit differs per layer (see `layers`); the line only carries the sum.
-    if (hits.length) stages.push({ stage, gwpPerDeclaredUnit: 0, kgCo2e: hits.reduce((a, s) => a + s.kgCo2e, 0) });
+    // The biogenic part is the sum over the layers that have a usable split.
+    const bio = hits.filter((s) => s.biogenicKgCo2e !== null);
+    if (hits.length)
+      stages.push({
+        stage,
+        gwpPerDeclaredUnit: 0,
+        kgCo2e: hits.reduce((a, s) => a + s.kgCo2e, 0),
+        biogenicKgCo2e: bio.length ? bio.reduce((a, s) => a + s.biogenicKgCo2e!, 0) : null,
+      });
   }
+  const withSplit = parts.filter((p) => p.biogenicData === 'split');
+  const noSplit = parts.find((p) => p.biogenicData !== 'split');
+  const biogenicData: BiogenicData = !noSplit ? 'split' : withSplit.length ? 'partial' : 'not_available';
   const total = (pick: (p: LayerResult) => number | null) => {
     const vals = parts.map(pick).filter((v): v is number => v !== null);
     return vals.length ? vals.reduce((a, v) => a + v, 0) : null;
@@ -320,6 +413,8 @@ function computeLayeredLine(line: EngineLine, layers: EngineLayer[]): LineResult
     a1a3: total((p) => p.a1a3),
     aToC: total((p) => p.aToC),
     d: total((p) => p.d),
+    biogenicData,
+    biogenicNote: noSplit ? `${BIOGENIC_NOT_AVAILABLE} for layer ${noSplit.layerIndex} (${noSplit.materialText})` : null,
     layers: parts,
   };
 }
@@ -359,6 +454,20 @@ export type VariantResult = {
   };
   byStage: Record<Stage, number>;
   byStageGroup: Record<StageGroupKey, number>;
+  /** Biogenic carbon toggle (issue #7). */
+  biogenic: {
+    /** whether `byStage` and the totals include biogenic carbon (GWP-total) or not (fossil + luluc) */
+    included: boolean;
+    /**
+     * Biogenic part per stage over included lines with a usable split, whether or not it is
+     * counted: A1–A3 is the uptake (negative for timber), C3/C4 its release at end of life.
+     */
+    byStage: Record<Stage, number>;
+    uptakeA1A3: number;
+    releaseC3C4: number;
+    /** included lines labelled "biogenic data not available" (GWP-total used either way) */
+    linesWithoutSplit: number;
+  };
   byElementType: Breakdown[];
   byMaterial: Breakdown[];
   hotspots: LineResult[];
@@ -380,16 +489,19 @@ function emptyStageRecord(): Record<Stage, number> {
   return Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
 }
 
-export function computeVariant(lines: EngineLine[], opts: { gfaM2?: number | null } = {}): VariantResult {
+export function computeVariant(lines: EngineLine[], opts: { gfaM2?: number | null } & CalcOptions = {}): VariantResult {
+  const includeBiogenic = opts.includeBiogenic ?? true;
   const sorted = [...lines].sort((a, b) => a.rowIndex - b.rowIndex || a.lineItemId - b.lineItemId);
-  const results = sorted.map(computeLine);
+  const results = sorted.map((l) => computeLine(l, { includeBiogenic }));
   const included = results.filter((r) => r.included);
 
   const byStage = emptyStageRecord();
+  const biogenicByStage = emptyStageRecord();
   const stageLines = emptyStageRecord();
   for (const r of included) {
     for (const s of r.stages) {
       byStage[s.stage] += s.kgCo2e;
+      if (s.biogenicKgCo2e !== null) biogenicByStage[s.stage] += s.biogenicKgCo2e;
       stageLines[s.stage] += 1;
     }
   }
@@ -430,6 +542,13 @@ export function computeVariant(lines: EngineLine[], opts: { gfaM2?: number | nul
     },
     byStage,
     byStageGroup,
+    biogenic: {
+      included: includeBiogenic,
+      byStage: biogenicByStage,
+      uptakeA1A3: biogenicByStage['A1-A3'],
+      releaseC3C4: biogenicByStage.C3 + biogenicByStage.C4,
+      linesWithoutSplit: included.filter((r) => r.biogenicData !== 'split').length,
+    },
     byElementType: breakdown((r) => r.elementType ?? 'unknown'),
     byMaterial: breakdown((r) => r.materialText),
     hotspots,

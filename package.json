@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "epd:refresh": "tsx scripts/refresh-epds.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {
