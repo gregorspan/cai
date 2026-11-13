@@ -200,6 +200,17 @@ SODA4LCA_BASE_URL=... npx tsx scripts/soda4lca-probe.mts process <uuid> <version
 
 Real responses used by the normalizer tests: `data/fixtures/soda4lca/`. The probe replaces person contacts (data generator, verifier) with `[redacted contact]` before writing.
 
+## EPD knowledge base
+
+Fetched EPDs are kept as a project-independent knowledge base keyed by registry (`epds.source`) and registry id (`external_id`). Each EPD records its source URL, when it was retrieved (`fetched_at`) and last checked (`checked_at`), its validity, a content hash and the raw registry payload. Fetching the same content again changes nothing; changed content adds a new row to `epd_versions` and keeps the old one. Results record which dataset version they used (`results.epd_version` = `epd_versions.retrieved_at`). Rules: `lib/epd/knowledge-base.ts`.
+
+```bash
+pnpm epd:refresh                   # re-fetch every cached Quarry / soda4LCA EPD and compare hashes
+pnpm epd:refresh --source quarry   # one registry; also --id <epd id> (repeatable) and --dry-run
+```
+
+The refresh prints one line per EPD (`unchanged`, `new_version`, `replaced`, `unavailable`, `error`, `skipped`) and marks expired EPDs. The **EPD library** page (`/epds`) lists the cached EPDs with their registry, scheme, standard, validity and version history.
+
 ## Plans (Stripe test mode)
 
 | Plan | Limits |
