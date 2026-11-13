@@ -56,6 +56,8 @@ export type MaterialRow = {
   included: boolean;
   exclusionReason: string | null;
   declaredStages: string[];
+  /** "biogenic data not available (…)": the EPD has no usable GWP split, GWP-total is used either way */
+  biogenicNote: string | null;
 };
 
 type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; scheme?: string | null; standard?: string | null; quality_flags: string[] };
@@ -216,11 +218,12 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: M
                 <SourceBadge source={r.epd.source} />
                 {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={RED_FLAGS.has(f) ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
                 {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
+                {r.biogenicNote && <Badge title={`${r.biogenicNote}. The "Include biogenic carbon" toggle does not change this line.`}>biogenic data not available</Badge>}
               </div>
               {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
             </>
           ) : layered ? (
-            <span className="text-gray-500">Matched per layer ({confirmedLayers.length} layers, see below)</span>
+            <span className="text-gray-500">Matched per layer ({confirmedLayers.length} layers, see below){r.biogenicNote && <span className="block text-gray-400">{r.biogenicNote}</span>}</span>
           ) : (
             <span className="text-gray-400">{r.reasoning ?? '–'}</span>
           )}

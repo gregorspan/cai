@@ -353,9 +353,56 @@ export const epds = pgTable(
     teamId: integer('team_id').references(() => teams.id),
     confirmed: boolean('confirmed').notNull().default(true),
     rawJson: jsonb('raw_json').notNull(),
+    /** Format of the registry payload in `raw_json` / `epd_versions.raw_payload` ('json' or 'xml') */
+    rawFormat: varchar('raw_format', { length: 8 }).$type<EpdRawFormat>().notNull().default('json'),
+    /**
+     * When the current dataset version was retrieved. Changes only when the content hash changes,
+     * so it is the dataset version that `results.epd_version` records (#19, #20).
+     */
     fetchedAt: timestamp('fetched_at').notNull().defaultNow(),
+    /** sha256 of the EPD content (lib/epd/knowledge-base.ts); null for rows cached before #20 until refreshed */
+    contentHash: text('content_hash'),
+    /** Number of the current dataset version (epd_versions.version_number) */
+    versionNumber: integer('version_number').notNull().default(1),
+    /** Last time the registry was asked for this EPD (insert, re-fetch or refresh), changed or not */
+    checkedAt: timestamp('checked_at'),
   },
   (t) => [uniqueIndex('epds_source_external_uq').on(t.source, t.externalId)]
+);
+
+export const EPD_RAW_FORMATS = ['json', 'xml'] as const;
+export type EpdRawFormat = (typeof EPD_RAW_FORMATS)[number];
+
+/**
+ * Append-only dataset versions of a cached EPD (#20). A new row is written only when the content
+ * hash changes; `epds` always holds the latest version's values. `retrieved_at` equals the
+ * `epds.fetched_at` of that version, so `results.(epd_id, epd_version)` points at exactly one row here.
+ */
+export const epdVersions = pgTable(
+  'epd_versions',
+  {
+    id: serial('id').primaryKey(),
+    epdId: integer('epd_id')
+      .notNull()
+      .references(() => epds.id, { onDelete: 'cascade' }),
+    versionNumber: integer('version_number').notNull(),
+    retrievedAt: timestamp('retrieved_at').notNull(),
+    /** null only for versions backfilled by migration 0010 until the first refresh fills it in */
+    contentHash: text('content_hash'),
+    /** Registry (`epds.source`) and its id are on the parent row; these are the version's own provenance */
+    sourceUrl: text('source_url'),
+    validUntil: text('valid_until'),
+    rawFormat: varchar('raw_format', { length: 8 }).$type<EpdRawFormat>().notNull().default('json'),
+    /** The raw registry payload as received (JSON text or XML) */
+    rawPayload: text('raw_payload').notNull(),
+    /** Normalized values of this version: EPD fields, `stages`, `split`, `stagePages` (EpdVersionRecord) */
+    record: jsonb('record').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('epd_versions_epd_number_uq').on(t.epdId, t.versionNumber),
+    index('epd_versions_epd_retrieved_idx').on(t.epdId, t.retrievedAt),
+  ]
 );
 
 export const EPD_STANDARDS = ['EN 15804+A1', 'EN 15804+A2'] as const;
@@ -440,7 +487,7 @@ export const results = pgTable(
     methodVersion: varchar('method_version', { length: 40 }).notNull().default('unstamped'),
     /** EPD used for this value */
     epdId: integer('epd_id').references(() => epds.id),
-    /** Dataset version of that EPD (its `fetched_at` at calculation time) */
+    /** Dataset version of that EPD (its `fetched_at` at calculation time = epd_versions.retrieved_at) */
     epdVersion: timestamp('epd_version'),
     isCurrent: boolean('is_current').notNull().default(true),
     /** Row that replaced this one (same line and stage); null while current or when the line dropped out */
@@ -493,6 +540,27 @@ export const variantModels = pgTable('variant_models', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
+/**
+ * Annual delivered energy of a variant for the whole-life comparison (#16), one row per end use
+ * and carrier. Entered by the user (IFC data cannot give energy use). `factor_kg_per_kwh` overrides
+ * the default in `lib/calc/wholelife-config.ts`; null = use the default.
+ */
+export const variantEnergy = pgTable(
+  'variant_energy',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    endUse: varchar('end_use', { length: 20 }).notNull(),
+    carrier: varchar('carrier', { length: 30 }).notNull(),
+    kwhPerYear: num('kwh_per_year').notNull(),
+    factorKgPerKwh: num('factor_kg_per_kwh'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('variant_energy_uq').on(t.variantId, t.endUse, t.carrier)]
+);
+
 export type Project = typeof projects.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type ModelVersion = typeof modelVersions.$inferSelect;
@@ -504,6 +572,8 @@ export type IfcElement = typeof ifcElements.$inferSelect;
 export type Epd = typeof epds.$inferSelect;
 export type NewEpd = typeof epds.$inferInsert;
 export type EpdStageValue = typeof epdStageValues.$inferSelect;
+export type EpdVersion = typeof epdVersions.$inferSelect;
 export type Match = typeof matches.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
 export type ResultRow = typeof results.$inferSelect;
+export type VariantEnergy = typeof variantEnergy.$inferSelect;

@@ -92,8 +92,10 @@ function Header() {
         <div className="flex items-center space-x-4">
           <nav className="hidden items-center gap-4 text-sm font-medium text-gray-700 sm:flex">
             <Link href="/projects" className="hover:text-gray-900">Projects</Link>
+            <Link href="/epds" className="hover:text-gray-900">EPD library</Link>
             <Link href="/verify" className="hover:text-gray-900">Verify</Link>
             <Link href="/settings/prices" className="hover:text-gray-900">Prices</Link>
+            <Link href="/settings/uncertainty" className="hover:text-gray-900">Uncertainty</Link>
             <Link href="/help" className="hover:text-gray-900">How it works</Link>
           </nav>
           <Suspense fallback={<div className="h-9" />}>

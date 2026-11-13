@@ -3,11 +3,14 @@ import { redirect, notFound } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
 import { getUser } from '@/lib/db/queries';
 import { ifcElements, lineItems, materialPrices, matches, projects, receipts, teamMembers, variantModels, variants, epds } from '@/lib/db/schema';
-import { STAGE_GROUPS, type VariantResult } from '@/lib/calc/engine';
+import { STAGE_GROUPS, STAGES, type EngineLine, type VariantResult } from '@/lib/calc/engine';
+import type { QuantitySources } from '@/lib/calc/montecarlo';
 import { STOREY_GROUPS, aggregateByStorey, elementsByLine, type StoreyRow } from '@/lib/calc/storeys';
 import { getEntitlements } from '@/lib/entitlements';
 import { computeForVariant, loadResultLedger, versionsFor } from '@/lib/variants/calc';
 import { quarryStatus } from '@/lib/quarry/client';
+import { assessVariant } from '@/lib/completeness/load';
+import type { CompletenessSummary } from '@/lib/completeness/detect';
 
 export async function pageTeam() {
   const user = await getUser();
@@ -33,15 +36,32 @@ export type VariantSummary = {
   ifcFilename: string | null;
   ifcWarning: string | null;
   result: VariantResult | null;
+  /** Missing-data summary of the latest version (#23); null until the variant is ready */
+  completeness: CompletenessSummary | null;
+  /** Engine inputs the result was computed from (for the Monte Carlo ranges, #8) */
+  lines: EngineLine[] | null;
+  /** Quantity source per line item and layer, which picks the Monte Carlo quantity range */
+  quantitySources: QuantitySources | null;
 };
 
-export async function projectView(teamId: number, projectId: number, allStages: boolean) {
+export async function projectView(teamId: number, projectId: number, allStages: boolean, includeBiogenic = true) {
   const [project] = await db.select().from(projects).where(and(eq(projects.id, projectId), eq(projects.teamId, teamId)));
   if (!project) notFound();
   const vs = await db.select().from(variants).where(eq(variants.projectId, projectId)).orderBy(asc(variants.id));
   const summaries: VariantSummary[] = [];
+  const computed = new Map<number, Awaited<ReturnType<typeof computeForVariant>>>();
+  for (const v of vs) if (v.status === 'ready') computed.set(v.id, await computeForVariant(v.id, { allStages, includeBiogenic }));
   for (const v of vs) {
+    const c = computed.get(v.id);
+    let completeness: CompletenessSummary | null = null;
+    if (c) {
+      const versionId = c.data.lineRows[0]?.modelVersionId ?? -1;
+      const els = await db.select().from(ifcElements).where(and(eq(ifcElements.variantId, v.id), eq(ifcElements.modelVersionId, versionId)));
+      const siblingTotalsKg = [...computed.entries()].filter(([id]) => id !== v.id).map(([, o]) => o.result.totals['A1-A3']);
+      completeness = assessVariant({ data: c.data, result: c.result, elements: els, allStages, siblingTotalsKg }).summary;
+    }
     summaries.push({
+      completeness,
       id: v.id,
       name: v.name,
       status: v.status,
@@ -49,14 +69,21 @@ export async function projectView(teamId: number, projectId: number, allStages: 
       boqFilename: v.boqFilename,
       ifcFilename: v.ifcFilename,
       ifcWarning: v.ifcWarning,
-      result: v.status === 'ready' ? (await computeForVariant(v.id, { allStages })).result : null,
+      result: c?.result ?? null,
+      lines: c?.lines ?? null,
+      quantitySources: c
+        ? {
+            lines: Object.fromEntries(c.data.lineRows.map((l) => [l.id, l.source])),
+            layers: Object.fromEntries(c.data.layerRows.map((l) => [l.id, l.source])),
+          }
+        : null,
     });
   }
   return { project, variants: summaries };
 }
 
 /** `versionNumber`: which model version to show (read-only if not the latest); default latest. */
-export async function variantView(teamId: number, projectId: number, variantId: number, allStages: boolean, versionNumber?: number | null) {
+export async function variantView(teamId: number, projectId: number, variantId: number, allStages: boolean, versionNumber?: number | null, includeBiogenic = true) {
   const [row] = await db
     .select({ variant: variants, project: projects })
     .from(variants)
@@ -65,7 +92,7 @@ export async function variantView(teamId: number, projectId: number, variantId: 
   if (!row) notFound();
   const { versions, version, isLatest } = await versionsFor(variantId, versionNumber);
   const versionId = version?.id ?? -1;
-  const { data, result } = await computeForVariant(variantId, { allStages, versionId });
+  const { data, result } = await computeForVariant(variantId, { allStages, versionId, includeBiogenic });
   const els = await db
     .select()
     .from(ifcElements)
@@ -87,6 +114,21 @@ export function storeyChartData(rows: StoreyRow[]) {
 
 export function stageGroupData(result: VariantResult) {
   return STAGE_GROUPS.map((g) => ({ key: g.key, label: g.label, value: result.byStageGroup[g.key] }));
+}
+
+/**
+ * One bar group per module (A1-A3 … C4, then D). `value` is what counts with the current toggle;
+ * `biogenic` is the biogenic part, shown as its own bar only when biogenic carbon is included, so
+ * the A1–A3 uptake and its C3/C4 release are visible (issue #7). With it included, `nonBiogenic`
+ * is the rest (fossil + luluc, and GWP-total of lines without a split), so the two add up to `value`.
+ */
+export function moduleChartData(result: VariantResult, allStages: boolean) {
+  const shown = allStages ? STAGES : (['A1-A3'] as const);
+  return shown.map((stage) => {
+    const value = result.byStage[stage];
+    const biogenic = result.biogenic.included ? result.biogenic.byStage[stage] : 0;
+    return { stage, value, nonBiogenic: value - biogenic, biogenic, isD: stage === 'D' };
+  });
 }
 
 /** EPDs used by the team's variants, with their prices (settings/prices). */

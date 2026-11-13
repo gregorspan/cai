@@ -53,9 +53,11 @@ export type ResultScope = { variantId: number; modelVersionId: number };
 /** Rows to store for a computed model version: one per included line and stage, stamped with versions. */
 export function resultsToStore(
   scope: ResultScope,
-  result: Pick<VariantResult, 'lines'>,
+  result: Pick<VariantResult, 'lines'> & Partial<Pick<VariantResult, 'biogenic'>>,
   epdVersionOf: (epdId: number) => Date | null
 ): NewResult[] {
+  // Stored results are always GWP-total; the biogenic toggle is display-only (decision 69).
+  if (result.biogenic && !result.biogenic.included) throw new Error('stored results must use GWP-total (biogenic carbon included)');
   return result.lines
     .filter((l) => l.included)
     .flatMap((l) => {
