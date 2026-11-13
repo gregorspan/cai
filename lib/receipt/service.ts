@@ -7,11 +7,15 @@ import { computeForVariant, ifcIdsByLine } from '@/lib/variants/calc';
 import { findEpd } from '@/lib/epd/store';
 import { getProduct, quarryStatus } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
-import { signPayload } from './canonical';
+import { payloadMatchesHash, signPayload } from './canonical';
 import { buildReceiptPayload, type ReceiptEnvelope } from './receipt';
 import type { EpdLookup, EpdReference } from './verify';
 
-export async function createReceipt(variantId: number, teamId: number) {
+/**
+ * The receipt payload for the latest version of a variant at `generatedAt`; `signed` follows the
+ * team's plan. Shared by `createReceipt` and `currentReceipt` (report export, #12).
+ */
+export async function receiptPayloadFor(variantId: number, teamId: number, generatedAt: string) {
   const ent = await getEntitlements(teamId);
   const [row] = await db
     .select({ variant: variants, project: projects })
@@ -27,16 +31,37 @@ export async function createReceipt(variantId: number, teamId: number) {
   const secret = signed ? optionalEnv('RECEIPT_HMAC_SECRET') : null;
   if (signed && !secret) throw new Error('RECEIPT_HMAC_SECRET is not set; cannot sign receipts.');
   const payload = buildReceiptPayload(result, {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     signed,
     stageScope: ent.allStages ? 'all' : 'A1-A3',
     project: { name: row.project.name, gfaM2: row.project.gfaM2 },
     variant: { name: row.variant.name, boqFilename: row.variant.boqFilename, ifcFilename: row.variant.ifcFilename },
     lineExtras: new Map([...codes].map(([id, code]) => [id, { code, ifcGlobalIds: guids.get(id) ?? [] }])),
   });
+  return { payload, secret };
+}
+
+export async function createReceipt(variantId: number, teamId: number) {
+  const { payload, secret } = await receiptPayloadFor(variantId, teamId, new Date().toISOString());
   const { sha256, hmac } = signPayload(payload, secret);
   const [rec] = await db.insert(receipts).values({ variantId, payload, sha256, hmac }).returning();
   return { receipt: rec, envelope: toEnvelope(rec) };
+}
+
+/**
+ * The latest receipt of a variant if it still describes the current calculation, else a new one
+ * (report export, #12). The check is exact: the payload is rebuilt with the stored receipt's
+ * timestamp and must hash to its SHA-256, so any changed line, EPD, quantity or plan gives a new
+ * receipt.
+ */
+export async function currentReceipt(variantId: number, teamId: number) {
+  const [latest] = await latestReceipts(variantId);
+  const at = latest ? (latest.payload as { generated_at?: unknown }).generated_at : undefined;
+  if (latest && typeof at === 'string') {
+    const { payload } = await receiptPayloadFor(variantId, teamId, at);
+    if (payloadMatchesHash(payload, latest.sha256)) return { receipt: latest, created: false };
+  }
+  return { receipt: (await createReceipt(variantId, teamId)).receipt, created: true };
 }
 
 export function toEnvelope(rec: typeof receipts.$inferSelect): ReceiptEnvelope {

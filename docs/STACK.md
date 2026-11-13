@@ -19,4 +19,4 @@
 
 ## Added for CarbonArchitect AI
 
-`@google/genai` (Gemini), `@modelcontextprotocol/sdk`, `xlsx` (SheetJS, CDN build), `web-ifc` (server external), `recharts`, `vitest`, `tsx`; `zod` bumped to `^3.25` (required by the MCP SDK, v3 API unchanged).
+`@google/genai` (Gemini), `@modelcontextprotocol/sdk`, `xlsx` (SheetJS, CDN build), `web-ifc` (server external), `recharts`, `vitest`, `tsx`, `@react-pdf/renderer` (report PDF, server external) with `dejavu-fonts-ttf` (embedded font); `zod` bumped to `^3.25` (required by the MCP SDK, v3 API unchanged).

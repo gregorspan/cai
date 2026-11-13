@@ -43,6 +43,11 @@ export function signPayload(payload: unknown, secret: string | null) {
   };
 }
 
+/** Whether `payload` hashes to `sha256` (canonical JSON, as when a receipt is stored). */
+export function payloadMatchesHash(payload: unknown, sha256: string): boolean {
+  return sha256Hex(canonicalize(payload)) === sha256;
+}
+
 export function safeEqualHex(a: string, b: string): boolean {
   if (!/^[0-9a-f]*$/i.test(a) || !/^[0-9a-f]*$/i.test(b) || a.length !== b.length) return false;
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));

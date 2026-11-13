@@ -177,6 +177,21 @@ export default async function VariantPage({
           })}
           {v.isLatest && <NewVersionForm variantId={variant.id} projectId={project.id} />}
         </div>
+        {v.isLatest && variant.status === 'ready' && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-gray-500" title="Life-cycle GWP report structured along EN 15978 and Level(s) indicator 1.2: modules A1–A3, A4–A5, B, C and D, per m², per storey, biogenic carbon, uncertainty range, EPD sources and the receipt hash.">
+              EPBD-style report:
+            </span>
+            {ent.reportExport ? (
+              <>
+                <a href={`/api/variants/${variant.id}/report?format=pdf`} download className="rounded-full border px-2 py-0.5 text-gray-700 hover:bg-gray-50">Download PDF</a>
+                <a href={`/api/variants/${variant.id}/report?format=xlsx`} download className="rounded-full border px-2 py-0.5 text-gray-700 hover:bg-gray-50">Download XLSX</a>
+              </>
+            ) : (
+              <Link href="/pricing" className="rounded-full border border-dashed px-2 py-0.5 text-gray-500 hover:bg-gray-50">🔒 PDF and XLSX export with Studio</Link>
+            )}
+          </div>
+        )}
       </div>
 
       {!v.isLatest && v.version && (
