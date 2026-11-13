@@ -265,6 +265,10 @@ export const ifcElements = pgTable(
     materialNames: text('material_names').array().notNull(),
     volumeM3: num('volume_m3'),
     areaM2: num('area_m2'),
+    /** IfcBuildingStorey name (via IfcRelContainedInSpatialStructure) */
+    storeyName: text('storey_name'),
+    /** Storey elevation in metres */
+    storeyElevation: num('storey_elevation'),
     lineItemId: integer('line_item_id').references(() => lineItems.id, { onDelete: 'set null' }),
     linkMethod: varchar('link_method', { length: 20 }),
   },

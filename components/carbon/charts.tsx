@@ -53,3 +53,28 @@ export function ComparisonChart({ data, variants }: { data: ComparisonDatum[]; v
     </div>
   );
 }
+
+export type StoreySeries = { key: string; label: string };
+export type StoreyDatum = { storey: string } & Record<string, number | string>;
+
+/** kg CO₂e per storey, stacked by life-cycle stage group (fixed hue per group; D is never stacked in). */
+export function StoreyChart({ data, series }: { data: StoreyDatum[]; series: StoreySeries[] }) {
+  const shown = series.slice(0, SERIES.length);
+  return (
+    <div className="h-72 w-full" role="img" aria-label="Embodied carbon per storey, stacked by life-cycle stage group">
+      <ResponsiveContainer>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} stackOffset="sign" barCategoryGap="28%">
+          <CartesianGrid vertical={false} stroke={GRID} />
+          <XAxis dataKey="storey" tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={{ stroke: GRID }} interval={0} />
+          <YAxis tickFormatter={kg} tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={false} width={56} />
+          <ReferenceLine y={0} stroke="#bdbcb5" />
+          <Tooltip formatter={(v, name) => [`${Math.round(Number(v)).toLocaleString('en-US')} kg CO₂e`, String(name)]} contentStyle={tooltipStyle} cursor={{ fill: '#f4f4f2' }} />
+          {shown.length > 1 && <Legend wrapperStyle={{ fontSize: 12, color: AXIS_TEXT }} iconType="square" />}
+          {shown.map((s, i) => (
+            <Bar key={s.key} dataKey={s.key} name={s.label} stackId="storey" fill={SERIES[i]} maxBarSize={64} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
