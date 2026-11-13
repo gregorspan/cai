@@ -1,4 +1,4 @@
-import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
+import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type GenerateContentResponse, type Part } from '@google/genai';
 import type { z } from 'zod';
 import { optionalEnv, requireEnv } from '@/lib/env';
 
@@ -129,5 +129,82 @@ async function generateWithRetry(params: GenerateParams) {
         await sleep(2000 * (i + 1));
       } else throw e;
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Multi-step tool use (assistant, issue #11). The model may call any of the given functions,
+// several rounds in a row, before it answers in text. The functions are plain code supplied by
+// the caller; the model only chooses which to call and with which arguments.
+// ---------------------------------------------------------------------------
+
+export type LoopTool = { name: string; description: string; parameters: Record<string, unknown> };
+export type LoopCall = { name: string; args: Record<string, unknown> };
+/** One generateContent request; injectable so tests never call Gemini. */
+export type GenerateFn = (params: GenerateParams) => Promise<Pick<GenerateContentResponse, 'candidates' | 'promptFeedback'>>;
+
+export const geminiGenerate: GenerateFn = (params) => generateWithRetry(params);
+
+export async function runToolLoop(opts: {
+  system: string;
+  contents: Content[];
+  tools: LoopTool[];
+  /** Runs one function call; its return value (or `{ error }`) is sent back to the model. */
+  execute: (call: LoopCall) => Promise<Record<string, unknown>>;
+  maxSteps?: number;
+  maxTokens?: number;
+  effort?: 'low' | 'medium' | 'high';
+  generate?: GenerateFn;
+}): Promise<{ text: string; contents: Content[]; calls: LoopCall[] }> {
+  const generate = opts.generate ?? geminiGenerate;
+  const contents = [...opts.contents];
+  const calls: LoopCall[] = [];
+  const maxSteps = opts.maxSteps ?? 8;
+  for (let step = 0; ; step++) {
+    // After maxSteps rounds of tool calls the model has to answer with what it has.
+    const mode = step >= maxSteps ? FunctionCallingConfigMode.NONE : FunctionCallingConfigMode.AUTO;
+    let res;
+    try {
+      res = await generate({
+        model: llmModel(),
+        contents,
+        config: {
+          systemInstruction: opts.system,
+          maxOutputTokens: opts.maxTokens ?? 8000,
+          thinkingConfig: { thinkingLevel: LEVEL[opts.effort ?? 'low'] },
+          tools: [{ functionDeclarations: opts.tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
+          toolConfig: { functionCallingConfig: { mode } },
+        },
+      });
+    } catch (e) {
+      throw e instanceof ApiError ? new LlmToolError(`Gemini API error ${e.status}: ${e.message.slice(0, 400)}`) : e;
+    }
+    const content = res.candidates?.[0]?.content;
+    const parts = content?.parts ?? [];
+    const fnCalls = parts.filter((p) => p.functionCall?.name).map((p) => p.functionCall!);
+    if (!fnCalls.length || mode === FunctionCallingConfigMode.NONE) {
+      const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
+      if (!text) {
+        const reason = res.candidates?.[0]?.finishReason ?? res.promptFeedback?.blockReason ?? 'unknown';
+        throw new LlmToolError(`Gemini returned no answer (finish reason ${reason})`);
+      }
+      contents.push({ role: 'model', parts: [{ text }] });
+      return { text, contents, calls };
+    }
+    // Keep the model turn as returned (Gemini needs its thought signatures back).
+    contents.push({ role: 'model', parts });
+    const responses: Part[] = [];
+    for (const c of fnCalls) {
+      const call = { name: c.name!, args: (c.args ?? {}) as Record<string, unknown> };
+      calls.push(call);
+      let response: Record<string, unknown>;
+      try {
+        response = await opts.execute(call);
+      } catch (e) {
+        response = { error: (e as Error).message };
+      }
+      responses.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name: call.name, response } });
+    }
+    contents.push({ role: 'user', parts: responses });
   }
 }

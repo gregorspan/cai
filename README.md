@@ -18,6 +18,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Uncertainty** | Monte Carlo (5,000 seeded runs): median and P5–P95 per variant as error bars, and "X is lower than Y in N % of runs". Ranges by quantity source and EPD data quality, editable in `/settings/uncertainty` | `lib/calc/montecarlo.ts`, `lib/calc/uncertainty.ts` |
 | **Missing data** | Missing, incomplete or unreliable data (no material, quantity, thickness, density, EPD, GWP factor; duplicates; BOQ vs IFC) ranked high/medium/low by possible GWP effect, with lower–upper ranges from reference data or "unknown"; element vs GWP coverage; verified vs assumed GWP; advice and in-app fixes; warnings when gaps could change the variant ranking | `lib/completeness/` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
+| **AI assistant** | "Ask" tab on a variant: questions answered from the ledger through tools; every number links to its line item, EPD or variant and is checked in code against the tool results; what-ifs run the optimizer and are applied only on click | `lib/assistant/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 | **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |
 | **Whole-life comparison** | Cumulative carbon per year over 20/30/50/60 or custom years: embodied + annual operational energy (entered per variant) + replacements by service life + end of life. Break-even year, savings, contributions, included/excluded modules and an AI explanation of the computed result | `lib/calc/wholelife.ts`, `lib/calc/wholelife-config.ts`, `app/(dashboard)/projects/[id]/whole-life` |
@@ -59,7 +60,7 @@ Details: [`docs/STACK.md`](docs/STACK.md).
 ```
 app/api/
   projects/                 projects CRUD, variant upload (xlsx + ifc)
-  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt
+  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt, assistant
   line-items/[id]/match     confirm / reject / change EPD
   epds/upload-pdf           EPD PDF → Gemini extraction
   quarry/search             EPD search box (Quarry proxy)
@@ -75,6 +76,7 @@ lib/
   match/      per-line and per-layer AI matching + batched runner
   epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
+  assistant/  ledger tools (team-scoped, read-only), Gemini tool loop, number/citation check
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
   passport/   carbon passport: per-element GWP from a receipt, written into the IFC (Pset_CarbonArchitect)
   entitlements.ts   Free vs Studio limits (single source of truth)
@@ -263,6 +265,7 @@ pnpm build
 | `tests/receipt.test.ts` | canonical JSON, SHA-256/HMAC, verifier tamper test (one changed EPD value + one deleted stage → both reported) |
 | `tests/optimize.test.ts` | greedy swap selection |
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
+| `tests/assistant.test.ts` | assistant tools on fakes, team scoping, number/citation check, what-if never writes, tool loop (LLM mocked) |
 | `tests/layers.test.ts` | Excel build-up row → layer quantities (LLM mocked), layered IFC wall → area × thickness, per-layer engine totals, per-layer receipt lines |
 | `tests/wholelife.test.ts` | cumulative sums, replacement years and amounts, service-life categories, operational energy with missing factors, crossover year, no-crossover and multiple-crossing cases, LLM number guard |
 | `tests/completeness.test.ts` | missing-data detection (density, thickness, EPD, quantity, units, layers, IFC elements, duplicates), reference ranges, priority rules (unknown impact is never low), completeness summary (element vs GWP coverage), cross-variant warnings, LLM number guard |
