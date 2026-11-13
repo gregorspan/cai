@@ -17,6 +17,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
+| **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |
 
 ### Calculation rules
 
@@ -59,7 +60,7 @@ app/api/
   epds/upload-pdf           EPD PDF → Gemini extraction
   quarry/search             EPD search box (Quarry proxy)
   prices                    material prices (optimizer cost delta)
-  receipts/[id]/            receipt JSON, verification checkout, PDF report
+  receipts/[id]/            receipt JSON, verification checkout, PDF report, carbon-ifc (passport)
   verify                    public receipt verifier (no login)
   stripe/webhook            starter webhook + Verification payment
 lib/
@@ -71,6 +72,7 @@ lib/
   epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
+  passport/   carbon passport: per-element GWP from a receipt, written into the IFC (Pset_CarbonArchitect)
   entitlements.ts   Free vs Studio limits (single source of truth)
   env.ts            environment validation
 data/
