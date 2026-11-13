@@ -60,3 +60,7 @@ Where the spec could not be followed literally, the simplest working option was 
 35. **One 3D model file per variant**: `variant_models` keeps the latest uploaded IFC only, so the 3D tab is shown for the latest version. Attaching a model to a variant without one does not create a version (quantities are unchanged); it replaces the latest version's elements.
 36. **Elements keep their IFC `GlobalId` across versions** (indexed), so a later per-revision diff (#13) can join on it. The diff itself is not built.
 37. **The re-imported version is matched again** through the normal match loop; identical material texts hit `match_cache`, so manual confirmations on the previous version are not carried over yet.
+
+## Quantity source
+
+38. **`line_items.source`** (`ifc`, `excel`, `delivery_note`, `invoice`, `manual`) records where a quantity came from (#18). Only `ifc`, `excel` and `manual` are written now; `delivery_note` and `invoice` are reserved for as-built tracking (#14). It is decided from the file the quantities were read from (`inferQuantitySource` in `lib/import/quantity-source.ts`): every import today reads quantities from the BOQ spreadsheet, so new and backfilled rows are `excel`, even when the BOQ was exported from an IFC model (the IFC is only linked for the 3D view and receipts). `ifc` is used when the quantity file is an `.ifc`/`.ifczip`/`.ifcxml`. Migration 0004 backfills with the same rule from `variants.boq_filename`. The engine never reads `source`; it is shown as a badge in the materials table and in the hover evidence.

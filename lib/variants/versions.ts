@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import type { LineResult } from '@/lib/calc/engine';
 import type { ParsedBoq } from '@/lib/import/boq';
 import type { ParsedIfcElement } from '@/lib/import/ifc';
+import type { QuantitySource } from '@/lib/import/quantity-source';
 import type { LineItem, ModelVersion, Stage } from '@/lib/db/schema';
 import { LINK_THRESHOLD, tokenOverlap } from '@/lib/text/similarity';
 
@@ -78,7 +79,11 @@ export function linkElement(
 type Scope = { variantId: number; modelVersionId: number };
 
 /** Line item rows for one version of a parsed BOQ. */
-export function lineItemRows(boq: Pick<ParsedBoq, 'items' | 'sheetName' | 'mappingSource'>, scope: Scope) {
+export function lineItemRows(
+  boq: Pick<ParsedBoq, 'items' | 'sheetName' | 'mappingSource'>,
+  scope: Scope,
+  source: QuantitySource
+) {
   return boq.items.map((it) => ({
     variantId: scope.variantId,
     modelVersionId: scope.modelVersionId,
@@ -93,6 +98,7 @@ export function lineItemRows(boq: Pick<ParsedBoq, 'items' | 'sheetName' | 'mappi
     densityKgM3: it.densityKgM3,
     ifcGlobalId: it.ifcGlobalId,
     elementType: it.elementType,
+    source,
     rawJson: { sheet: boq.sheetName, mapping: boq.mappingSource, row: it.raw },
   }));
 }

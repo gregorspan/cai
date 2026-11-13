@@ -1,4 +1,6 @@
 import { fmtKg, fmtNum } from '@/lib/format';
+import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
+import type { QuantitySource } from '@/lib/import/quantity-source';
 
 export type ProvenanceInfo = {
   quantity: number;
@@ -13,6 +15,8 @@ export type ProvenanceInfo = {
   documentCode?: string | null;
   sourceUrl?: string | null;
   page?: number | null;
+  /** Where the quantity came from (display only; never used in the calculation). */
+  quantitySource?: QuantitySource | null;
 };
 
 /**
@@ -30,6 +34,11 @@ export function Provenance({ value, info, digits = 0 }: { value: number; info: P
           {fmtNum(info.quantity)} {info.unit} × {fmtNum(info.factor, 4)} × {fmtNum(info.gwp, 4)}
           {info.declaredUnitAmount !== 1 ? ` ÷ ${info.declaredUnitAmount}` : ''} = {fmtKg(value, 2)} kg CO₂e
         </span>
+        {info.quantitySource && (
+          <span className="mt-1 flex items-center gap-1 text-gray-500">
+            Quantity source: <QuantitySourceBadge source={info.quantitySource} />
+          </span>
+        )}
         <span className="mt-1 block text-gray-500">{info.conversionNote}</span>
         <span className="mt-1 block">
           ← <b>{info.epdName}</b>

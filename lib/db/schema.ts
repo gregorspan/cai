@@ -14,6 +14,9 @@ import {
   customType,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+import { QUANTITY_SOURCES, type QuantitySource } from '../import/quantity-source';
+
+export { QUANTITY_SOURCES, type QuantitySource };
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -240,6 +243,8 @@ export const lineItems = pgTable(
     /** IFC GlobalId stated in the BOQ row, if any */
     ifcGlobalId: text('ifc_global_id'),
     elementType: text('element_type'),
+    /** Where the quantity came from; see QUANTITY_SOURCES. Display/provenance only. */
+    source: varchar('source', { length: 20 }).$type<QuantitySource>().notNull(),
     rawJson: jsonb('raw_json').notNull(),
   },
   (t) => [index('line_items_variant_idx').on(t.variantId), index('line_items_version_idx').on(t.modelVersionId)]
