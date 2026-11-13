@@ -1,6 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { ifcElements, lineItems, modelVersions, variantModels, variants } from '@/lib/db/schema';
+import { ifcElements, layers, lineItems, modelVersions, variantModels, variants } from '@/lib/db/schema';
+import { ifcLayersForLines } from '@/lib/layers/layers';
+import { layerRows } from '@/lib/layers/store';
 import { parseBoq, type ColumnMapper } from '@/lib/import/boq';
 import { parseIfc, type ParsedIfcElement } from '@/lib/import/ifc';
 import { inferQuantitySource } from '@/lib/import/quantity-source';
@@ -63,8 +65,18 @@ async function writeVersion(
         await tx.update(lineItems).set({ elementType: typeByGuid.get(li.ifcGlobalId)! }).where(eq(lineItems.id, li.id));
       }
     }
+    await insertIfcLayers(tx, inserted, parsed.elements, version.id);
   }
   return { version, lineItems: inserted.length };
+}
+
+/**
+ * Layer rows from the IFC layer sets (IfcMaterialLayerSetUsage) for lines that stand for a whole
+ * wall/slab/roof; see ifcLayersForLines(). Read from the model, so they start confirmed.
+ */
+async function insertIfcLayers(tx: Tx, items: { id: number; ifcGlobalId: string | null }[], elements: ParsedIfcElement[], modelVersionId: number) {
+  const rows = [...ifcLayersForLines(items, elements)].flatMap(([lineItemId, drafts]) => layerRows(lineItemId, drafts, { modelVersionId }, true));
+  if (rows.length) await tx.insert(layers).values(rows);
 }
 
 /** Creates a variant and its version 1 from the uploaded files. */
@@ -133,6 +145,10 @@ export async function attachModel(variantId: number, ifc: UploadedFile) {
     await tx.insert(variantModels).values({ variantId, filename: ifc.name, data: Buffer.from(ifc.data) });
     await tx.delete(ifcElements).where(and(eq(ifcElements.variantId, variantId), eq(ifcElements.modelVersionId, version.id)));
     await tx.insert(ifcElements).values(ifcElementRows(parsed, items, { variantId, modelVersionId: version.id }));
+    if (items.length) await tx.delete(layers).where(and(inArray(layers.lineItemId, items.map((i) => i.id)), eq(layers.source, 'ifc')));
+    // Lines split by hand (Excel build-up) keep their layers.
+    const split = items.length ? new Set((await tx.select({ id: layers.lineItemId }).from(layers).where(inArray(layers.lineItemId, items.map((i) => i.id)))).map((r) => r.id)) : new Set<number>();
+    await insertIfcLayers(tx, items.filter((i) => !split.has(i.id)), parsed, version.id);
     await tx.update(variants).set({ ifcFilename: ifc.name, ifcWarning: null }).where(eq(variants.id, variantId));
   });
   return { elements: parsed.length };

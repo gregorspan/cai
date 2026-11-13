@@ -250,6 +250,45 @@ export const lineItems = pgTable(
   (t) => [index('line_items_variant_idx').on(t.variantId), index('line_items_version_idx').on(t.modelVersionId)]
 );
 
+/**
+ * Layers of a line item (issue #2): from an IFC layer set (IfcMaterialLayerSetUsage, quantity =
+ * element area × layer thickness) or from an Excel build-up row split by the LLM (`split_layers`)
+ * and confirmed by the user. Quantities are computed by lib/layers/layers.ts. Only confirmed layers
+ * are used; a line with confirmed layers is matched and calculated per layer and its total is the
+ * sum of its layers. Each layer carries its own EPD match (same fields as `matches`).
+ */
+export const layers = pgTable(
+  'layers',
+  {
+    id: serial('id').primaryKey(),
+    lineItemId: integer('line_item_id')
+      .notNull()
+      .references(() => lineItems.id, { onDelete: 'cascade' }),
+    modelVersionId: integer('model_version_id').references(() => modelVersions.id, { onDelete: 'cascade' }),
+    ifcElementGlobalId: text('ifc_element_global_id'),
+    /** 1-based, in build-up order */
+    layerIndex: integer('layer_index').notNull(),
+    materialText: text('material_text').notNull(),
+    thicknessM: num('thickness_m'),
+    quantity: num('quantity').notNull(),
+    unit: varchar('unit', { length: 8 }).$type<Unit>().notNull(),
+    /** Where the layer quantity came from (`ifc` or `excel`); see QUANTITY_SOURCES. */
+    source: varchar('source', { length: 20 }).$type<QuantitySource>().notNull(),
+    /** false = proposed split waiting for the user; never used in calculations until true */
+    confirmed: boolean('confirmed').notNull().default(false),
+    epdId: integer('epd_id').references(() => epds.id),
+    confidence: real('confidence').notNull().default(0),
+    reasoning: text('reasoning'),
+    /** null = not matched yet */
+    matchStatus: varchar('match_status', { length: 20 }).$type<MatchStatus>(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('layers_line_item_index_uq').on(t.lineItemId, t.layerIndex),
+    index('layers_version_idx').on(t.modelVersionId),
+  ]
+);
+
 export const ifcElements = pgTable(
   'ifc_elements',
   {
@@ -459,6 +498,8 @@ export type Variant = typeof variants.$inferSelect;
 export type ModelVersion = typeof modelVersions.$inferSelect;
 export type LineItem = typeof lineItems.$inferSelect;
 export type NewLineItem = typeof lineItems.$inferInsert;
+export type Layer = typeof layers.$inferSelect;
+export type NewLayer = typeof layers.$inferInsert;
 export type IfcElement = typeof ifcElements.$inferSelect;
 export type Epd = typeof epds.$inferSelect;
 export type NewEpd = typeof epds.$inferInsert;

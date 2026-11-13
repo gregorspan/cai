@@ -27,6 +27,7 @@ kg_co2e(stage) = quantity_in_declared_unit × gwp_total(stage) / declared_unit_a
 - Unit conversion: same unit → 1; m3 → kg × density; m3 → t × density / 1000; m2 → m3 × thickness; m2 → kg × thickness × density; kg ↔ t. Anything else, or a missing density or thickness, gives no result. The line becomes `needs_review` with a note saying what is missing.
 - Stage groups: **A1–A3** product, **A4–A5** construction, **B1–B7** use, **C1–C4** end of life. **D** is always shown separately and never added to the total.
 - A stage the EPD does not declare is "not declared", not zero.
+- **Layers:** a line with confirmed layers (from an IFC layer set, or an Excel build-up row split by `split_layers` and confirmed by the user) is matched and calculated per layer; its total is the sum of its layers. Layer quantities are computed in `lib/layers/layers.ts`, never by the LLM. See [`docs/DECISIONS.md`](docs/DECISIONS.md) 41–46.
 - Full precision is stored; numbers are only rounded in the UI. `CALC_VERSION = "1.1.0"`.
 - Plausibility guard: a line whose A1–A3 works out above 25 kg CO₂e per kg of material is excluded as `needs_review` (this catches wrong declared units in source data). EPDs declared per kg/t above that limit are flagged `gwp_implausible` and not offered as match candidates.
 
@@ -65,7 +66,8 @@ lib/
   calc/       pure calculation engine + unit conversion
   import/     BOQ parser (xlsx), IFC parser (web-ifc), LLM column-mapping fallback
   quarry/     MCP client (20 s timeout, 2 retries, SSE fallback) + response normalizer
-  match/      per-line AI matching + batched runner
+  layers/     layer rows: IFC layer sets, Excel build-up split (split_layers), layer quantities
+  match/      per-line and per-layer AI matching + batched runner
   epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
@@ -244,6 +246,7 @@ pnpm build
 | `tests/receipt.test.ts` | canonical JSON, SHA-256/HMAC, verifier tamper test (one changed EPD value + one deleted stage → both reported) |
 | `tests/optimize.test.ts` | greedy swap selection |
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
+| `tests/layers.test.ts` | Excel build-up row → layer quantities (LLM mocked), layered IFC wall → area × thickness, per-layer engine totals, per-layer receipt lines |
 
 ## Demo script (5 steps)
 

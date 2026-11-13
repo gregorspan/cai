@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { ifcElements, lineItems, matches, modelVersions, projects, results, variants, type MatchStatus, type ModelVersion } from '@/lib/db/schema';
-import { computeVariant, type EngineLine, type VariantResult } from '@/lib/calc/engine';
+import { ifcElements, lineItems, matches, modelVersions, projects, results, variants, type Layer, type MatchStatus, type ModelVersion } from '@/lib/db/schema';
+import { computeVariant, type EngineLayer, type EngineLine, type VariantResult } from '@/lib/calc/engine';
+import { layersOfLines } from '@/lib/layers/store';
 import type { CanonicalUnit } from '@/lib/calc/units';
 import { loadEpds, toEngineEpd, type EpdWithStages } from '@/lib/epd/store';
 import { planLedger, resultKey, resultsToStore, type StoredResult } from '@/lib/calc/ledger';
@@ -33,12 +34,14 @@ export type VariantData = {
   epds: Map<number, EpdWithStages>;
   matchRows: Map<number, typeof matches.$inferSelect>;
   lineRows: (typeof lineItems.$inferSelect)[];
+  /** Layers of the version's lines, confirmed and proposed (only confirmed ones are calculated) */
+  layerRows: Layer[];
 };
 
-/** Restrict EPD stages to A1-A3 (free plan). */
+/** Restrict EPD stages to A1-A3 (free plan), on the line's match and on each layer's. */
 export function limitStages(lines: EngineLine[], allStages: boolean): EngineLine[] {
   if (allStages) return lines;
-  return lines.map((l) =>
+  const limit = <T extends { match: EngineLine['match'] }>(l: T): T =>
     l.match?.epd
       ? {
           ...l,
@@ -50,8 +53,11 @@ export function limitStages(lines: EngineLine[], allStages: boolean): EngineLine
             },
           },
         }
-      : l
-  );
+      : l;
+  return lines.map((l) => {
+    const out = limit(l);
+    return l.layers ? { ...out, layers: l.layers.map(limit) } : out;
+  });
 }
 
 /** Line items, matches and EPDs of one version (default: the latest). */
@@ -66,10 +72,31 @@ export async function loadVariantData(variantId: number, versionId?: number | nu
   const matchList = ids.length ? await db.select().from(matches).where(inArray(matches.lineItemId, ids)) : [];
   const matchRows = new Map(matchList.map((m) => [m.lineItemId, m]));
   const epdMap = await loadEpds([...new Set(matchList.map((m) => m.epdId).filter((x): x is number => x !== null))]);
+  const layerRows = await layersOfLines(ids);
+  const confirmedLayers = layerRows.filter((l) => l.confirmed);
+  const layerEpdIds = confirmedLayers.map((l) => l.epdId).filter((x): x is number => x !== null);
+  const missing = [...new Set(layerEpdIds)].filter((id) => !epdMap.has(id));
+  if (missing.length) for (const [id, e] of await loadEpds(missing)) epdMap.set(id, e);
+  const layersByLine = new Map<number, EngineLayer[]>();
+  for (const l of confirmedLayers) {
+    const epd = l.epdId ? epdMap.get(l.epdId) : undefined;
+    const engineLayer: EngineLayer = {
+      layerId: l.id,
+      layerIndex: l.layerIndex,
+      materialText: l.materialText,
+      quantity: l.quantity,
+      unit: l.unit as CanonicalUnit,
+      thicknessM: l.thicknessM,
+      match: l.matchStatus ? { status: l.matchStatus, confidence: l.confidence, epd: epd && epd.confirmed ? toEngineEpd(epd) : null } : null,
+    };
+    layersByLine.set(l.lineItemId, [...(layersByLine.get(l.lineItemId) ?? []), engineLayer]);
+  }
   const lines: EngineLine[] = lineRows.map((l) => {
     const m = matchRows.get(l.id);
     const epd = m?.epdId ? epdMap.get(m.epdId) : undefined;
+    const lineLayers = layersByLine.get(l.id);
     return {
+      ...(lineLayers ? { layers: lineLayers } : {}),
       lineItemId: l.id,
       rowIndex: l.rowIndex,
       description: l.description,
@@ -88,7 +115,7 @@ export async function loadVariantData(variantId: number, versionId?: number | nu
         : null,
     };
   });
-  return { lines, epds: epdMap, matchRows, lineRows };
+  return { lines, epds: epdMap, matchRows, lineRows, layerRows };
 }
 
 export async function computeForVariant(variantId: number, opts: { allStages: boolean; versionId?: number | null }) {

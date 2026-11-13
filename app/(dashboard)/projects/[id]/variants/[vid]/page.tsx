@@ -6,7 +6,8 @@ import { StageGroupChart, StoreyChart } from '@/components/carbon/charts';
 import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance, type ProvenanceInfo, type ResultStampInfo } from '@/components/carbon/provenance';
 import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
-import { MaterialsTable, type MaterialRow } from './materials-table';
+import { MaterialsTable, type MaterialLayerRow, type MaterialRow } from './materials-table';
+import { buildUpText, looksLikeBuildUp } from '@/lib/layers/layers';
 import { OptimizePanel } from './optimize-panel';
 import { ReceiptPanel } from './receipt-panel';
 import { NewVersionForm } from './new-version-form';
@@ -62,10 +63,36 @@ export default async function VariantPage({
 
   const today = todayIso();
   const rows: MaterialRow[] = result.lines.map((l) => {
-    const m = v.data.matchRows.get(l.lineItemId);
     const line = v.data.lineRows.find((x) => x.id === l.lineItemId)!;
+    const lineLayers = v.data.layerRows.filter((x) => x.lineItemId === l.lineItemId);
+    // A line calculated per layer has no match of its own (it was removed when the split was confirmed).
+    const m = l.layers ? undefined : v.data.matchRows.get(l.lineItemId);
     const epd = m?.epdId ? v.data.epds.get(m.epdId) : undefined;
+    const layerRows: MaterialLayerRow[] = lineLayers.map((x) => {
+      const r = l.layers?.find((p) => p.layerId === x.id);
+      const e = x.epdId ? v.data.epds.get(x.epdId) : undefined;
+      return {
+        id: x.id,
+        index: x.layerIndex,
+        material: x.materialText,
+        thicknessM: x.thicknessM,
+        quantity: x.quantity,
+        unit: x.unit,
+        source: x.source,
+        confirmed: x.confirmed,
+        status: x.matchStatus,
+        confidence: x.matchStatus ? x.confidence : null,
+        reasoning: x.reasoning,
+        epd: e ? { name: e.productName, url: e.sourceUrl, declared: `${e.declaredUnitAmount} ${e.declaredUnit}` } : null,
+        conversion: r?.conversion.note || null,
+        a1a3: r?.a1a3 ?? null,
+        included: r?.included ?? false,
+        exclusionReason: r?.exclusionReason ?? null,
+      };
+    });
     return {
+      layers: layerRows,
+      canSplit: !lineLayers.length && (l.unit === 'm2' || l.unit === 'm3') && looksLikeBuildUp(buildUpText(line)),
       lineItemId: l.lineItemId,
       rowIndex: l.rowIndex,
       code: line.code,
@@ -74,8 +101,8 @@ export default async function VariantPage({
       quantity: l.quantity,
       unit: l.unit,
       quantitySource: line.source,
-      status: m?.status ?? null,
-      confidence: m?.confidence ?? null,
+      status: l.layers ? l.effectiveStatus : (m?.status ?? null),
+      confidence: l.layers ? null : (m?.confidence ?? null),
       reasoning: m?.reasoning ?? null,
       epd: epd
         ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: currentQualityFlags(epd.qualityFlags, epd.validUntil, today), validUntil: epd.validUntil, scheme: epd.scheme, standard: epd.standard, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage }
@@ -283,7 +310,7 @@ export default async function VariantPage({
           <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed on the IFC elements tab.</p>
         ))}
 
-      {tab === 'materials' && <MaterialsTable rows={rows} readOnly={!v.isLatest} />}
+      {tab === 'materials' && <MaterialsTable rows={rows} variantId={variant.id} readOnly={!v.isLatest} />}
 
       {tab === 'ifc' && (
         <section className="overflow-x-auto rounded-xl border bg-white">
