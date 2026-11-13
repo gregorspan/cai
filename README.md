@@ -241,6 +241,16 @@ pnpm build
 4. **Optimize:** on the concrete variant, set the target (e.g. 20 %), review the proposed swaps and kg saved, then click "Create optimized variant".
 5. **Verify:** generate and download the receipt and open `/verify`. The unchanged receipt shows **Verified**. Edit one EPD value and delete one stage in the JSON, upload it again: **Issues found**. Both edits are named in the EPD check, along with the broken signature, the recomputed line and the totals.
 
+## Contributing
+
+All changes go through a pull request. CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, `typecheck`, `lint`, `test` and `build` on every PR.
+
+- **Branch names:** `feat/<issue>-<short-name>` for features, `chore/<issue>-<short-name>` for tooling, docs and cleanup.
+- **One issue per PR.** Put `Closes #N` in the PR description (the template asks for it).
+- **Rebase on `main`** before opening the PR. PRs are **squash merged**.
+- **Schema first:** any change to `lib/db/schema.ts` (plus its migration) goes in its own PR and merges before the features that use it, because almost every feature touches the schema.
+- `main` should be protected (require a PR and a passing `Build and test` check). This needs repo admin rights.
+
 ## Decisions
 
 Where the spec could not be followed literally (input format, Gemini instead of Claude, Quarry data quirks, plan rules), the choice is recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md).
