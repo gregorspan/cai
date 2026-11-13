@@ -16,6 +16,7 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
+| **AI assistant** | "Ask" tab on a variant: questions answered from the ledger through tools; every number links to its line item, EPD or variant and is checked in code against the tool results; what-ifs run the optimizer and are applied only on click | `lib/assistant/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
 
 ### Calculation rules
@@ -54,7 +55,7 @@ Details: [`docs/STACK.md`](docs/STACK.md).
 ```
 app/api/
   projects/                 projects CRUD, variant upload (xlsx + ifc)
-  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt
+  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt, assistant
   line-items/[id]/match     confirm / reject / change EPD
   epds/upload-pdf           EPD PDF → Gemini extraction
   quarry/search             EPD search box (Quarry proxy)
@@ -70,6 +71,7 @@ lib/
   match/      per-line and per-layer AI matching + batched runner
   epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
+  assistant/  ledger tools (team-scoped, read-only), Gemini tool loop, number/citation check
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
   entitlements.ts   Free vs Studio limits (single source of truth)
   env.ts            environment validation
@@ -246,6 +248,7 @@ pnpm build
 | `tests/receipt.test.ts` | canonical JSON, SHA-256/HMAC, verifier tamper test (one changed EPD value + one deleted stage → both reported) |
 | `tests/optimize.test.ts` | greedy swap selection |
 | `tests/golden.test.ts` | golden snapshot of one real variant's totals |
+| `tests/assistant.test.ts` | assistant tools on fakes, team scoping, number/citation check, what-if never writes, tool loop (LLM mocked) |
 | `tests/layers.test.ts` | Excel build-up row → layer quantities (LLM mocked), layered IFC wall → area × thickness, per-layer engine totals, per-layer receipt lines |
 
 ## Demo script (5 steps)

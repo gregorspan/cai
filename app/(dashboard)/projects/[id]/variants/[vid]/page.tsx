@@ -10,6 +10,7 @@ import { MaterialsTable, type MaterialLayerRow, type MaterialRow } from './mater
 import { buildUpText, looksLikeBuildUp } from '@/lib/layers/layers';
 import { OptimizePanel } from './optimize-panel';
 import { ReceiptPanel } from './receipt-panel';
+import { AssistantPanel } from './assistant-panel';
 import { NewVersionForm } from './new-version-form';
 import { cn } from '@/lib/utils';
 import { Term } from '@/components/carbon/term';
@@ -24,6 +25,7 @@ const TABS = [
   ['ifc', 'IFC elements', 'The building elements (walls, slabs, windows…) from the 3D model and the material lines they link to.'],
   ['optimize', 'Optimize', 'Let the app suggest lower-carbon alternatives for the biggest sources.'],
   ['receipt', 'Receipt', 'Create a file that proves how every number was calculated, so others can check it.'],
+  ['assistant', 'Ask', 'Ask questions about this variant; every number in an answer links to its line item or EPD.'],
 ] as const;
 
 type LedgerEntry = { stage: string; kgCo2e: number; methodVersion: string; calcVersion: string; createdAt: Date; epdVersion: Date | null; isCurrent: boolean };
@@ -338,7 +340,7 @@ export default async function VariantPage({
         </section>
       )}
 
-      {!v.isLatest && (tab === 'optimize' || tab === 'receipt') && (
+      {!v.isLatest && (tab === 'optimize' || tab === 'receipt' || tab === 'assistant') && (
         <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">Available for the latest version only.</p>
       )}
 
@@ -348,6 +350,8 @@ export default async function VariantPage({
         ) : (
           <Locked feature="The optimizer">It proposes material swaps from Quarry to cut CO₂e by a target percentage.</Locked>
         ))}
+
+      {v.isLatest && tab === 'assistant' && <AssistantPanel variantId={variant.id} projectId={project.id} canApply={ent.optimizer} />}
 
       {v.isLatest && tab === 'receipt' && (
         <ReceiptPanel

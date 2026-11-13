@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Badge, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance, type ProvenanceInfo } from '@/components/carbon/provenance';
 import { fmtNum } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { Term } from '@/components/carbon/term';
 import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
 import type { QuantitySource } from '@/lib/import/quantity-source';
@@ -197,7 +198,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: M
   const layered = confirmedLayers.length > 0;
   return (
     <>
-      <tr className={r.included ? '' : 'bg-amber-50/40'}>
+      <tr id={`line-${r.lineItemId}`} className={cn('scroll-mt-4 target:bg-blue-50', r.included ? '' : 'bg-amber-50/40')}>
         <Td className="tabular-nums text-gray-500">{r.rowIndex}<div className="text-[10px]">{r.code}</div></Td>
         <Td><div className="font-medium">{r.material}</div><div className="max-w-xs text-xs text-gray-500">{r.description}</div></Td>
         <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}<div className="mt-0.5"><QuantitySourceBadge source={r.quantitySource} /></div></Td>
