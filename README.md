@@ -15,8 +15,10 @@ Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), whi
 | **Calculation** | kg CO₂e per line item, element type, material and life-cycle stage; total and per m² GFA; top-10 hotspots; excluded lines with reasons | `lib/calc/engine.ts`, `lib/calc/units.ts`, `lib/variants/calc.ts` |
 | **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
 | **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
+| **Uncertainty** | Monte Carlo (5,000 seeded runs): median and P5–P95 per variant as error bars, and "X is lower than Y in N % of runs". Ranges by quantity source and EPD data quality, editable in `/settings/uncertainty` | `lib/calc/montecarlo.ts`, `lib/calc/uncertainty.ts` |
 | **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
 | **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
+| **Carbon passport** | Download a receipt as `<variant>_carbon.ifc`: the uploaded model with `Pset_CarbonArchitect` on every element (GWP A1–A3, A–C, D, EPD, match confidence, receipt sha256, calc version). Geometry is untouched | `lib/passport/` |
 
 ### Calculation rules
 
@@ -27,6 +29,7 @@ kg_co2e(stage) = quantity_in_declared_unit × gwp_total(stage) / declared_unit_a
 - Unit conversion: same unit → 1; m3 → kg × density; m3 → t × density / 1000; m2 → m3 × thickness; m2 → kg × thickness × density; kg ↔ t. Anything else, or a missing density or thickness, gives no result. The line becomes `needs_review` with a note saying what is missing.
 - Stage groups: **A1–A3** product, **A4–A5** construction, **B1–B7** use, **C1–C4** end of life. **D** is always shown separately and never added to the total.
 - A stage the EPD does not declare is "not declared", not zero.
+- **Biogenic carbon toggle** (global, display only): on = GWP-total; off = GWP-fossil + GWP-luluc for lines whose EPD declares the split. Lines without a usable split are labelled "biogenic data not available" and use GWP-total either way. With biogenic carbon included, the A1–A3 uptake and its C3/C4 release are shown as separate bars. Stored results and receipts are always GWP-total. See [`docs/DECISIONS.md`](docs/DECISIONS.md) 68–72.
 - **Layers:** a line with confirmed layers (from an IFC layer set, or an Excel build-up row split by `split_layers` and confirmed by the user) is matched and calculated per layer; its total is the sum of its layers. Layer quantities are computed in `lib/layers/layers.ts`, never by the LLM. See [`docs/DECISIONS.md`](docs/DECISIONS.md) 41–46.
 - Full precision is stored; numbers are only rounded in the UI. `CALC_VERSION = "1.1.0"`.
 - Plausibility guard: a line whose A1–A3 works out above 25 kg CO₂e per kg of material is excluded as `needs_review` (this catches wrong declared units in source data). EPDs declared per kg/t above that limit are flagged `gwp_implausible` and not offered as match candidates.
@@ -59,7 +62,7 @@ app/api/
   epds/upload-pdf           EPD PDF → Gemini extraction
   quarry/search             EPD search box (Quarry proxy)
   prices                    material prices (optimizer cost delta)
-  receipts/[id]/            receipt JSON, verification checkout, PDF report
+  receipts/[id]/            receipt JSON, verification checkout, PDF report, carbon-ifc (passport)
   verify                    public receipt verifier (no login)
   stripe/webhook            starter webhook + Verification payment
 lib/
@@ -71,6 +74,7 @@ lib/
   epd/        EPD storage, PDF extraction, soda4LCA client + ILCD normalizer
   optimize/   swap search + greedy selection
   receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
+  passport/   carbon passport: per-element GWP from a receipt, written into the IFC (Pset_CarbonArchitect)
   entitlements.ts   Free vs Studio limits (single source of truth)
   env.ts            environment validation
 data/

@@ -203,6 +203,7 @@ export function toEngineEpd(e: EpdWithStages): EngineEpd {
     sourceUrl: e.sourceUrl,
     pdfPage: e.pdfPage,
     stages: e.stages,
+    split: e.split,
     qualityFlags: e.qualityFlags,
   };
 }

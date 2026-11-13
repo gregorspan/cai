@@ -387,7 +387,7 @@ export const epdVersions = pgTable(
       .references(() => epds.id, { onDelete: 'cascade' }),
     versionNumber: integer('version_number').notNull(),
     retrievedAt: timestamp('retrieved_at').notNull(),
-    /** null only for versions backfilled by migration 0012 until the first refresh fills it in */
+    /** null only for versions backfilled by migration 0010 until the first refresh fills it in */
     contentHash: text('content_hash'),
     /** Registry (`epds.source`) and its id are on the parent row; these are the version's own provenance */
     sourceUrl: text('source_url'),
