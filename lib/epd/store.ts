@@ -2,15 +2,22 @@ import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { epdStageValues, epds, type Epd, type EpdSource } from '@/lib/db/schema';
 import type { EngineEpd, Stage } from '@/lib/calc/engine';
-import type { NormalizedEpd } from '@/lib/quarry/normalize';
+import type { GwpSplit, NormalizedEpd } from '@/lib/quarry/normalize';
 import { tokens } from '@/lib/text/similarity';
+import { currentQualityFlags, todayIso } from './quality';
 
-export type EpdWithStages = Epd & { stages: Partial<Record<Stage, number>>; stagePages: Partial<Record<Stage, number | null>> };
+export type EpdWithStages = Epd & {
+  stages: Partial<Record<Stage, number>>;
+  stagePages: Partial<Record<Stage, number | null>>;
+  /** EN 15804+A2 GWP split per stage; only stages with a declared part are present */
+  split: Partial<Record<Stage, GwpSplit>>;
+};
 
 export async function upsertEpd(
   epd: Omit<NormalizedEpd['epd'], 'source' | 'pdfPage'> & { source: EpdSource; pdfPage: number | null; teamId?: number | null; confirmed?: boolean },
   stages: Partial<Record<Stage, number>>,
-  stagePages: Partial<Record<Stage, number | null>> = {}
+  stagePages: Partial<Record<Stage, number | null>> = {},
+  split: Partial<Record<Stage, GwpSplit>> = {}
 ): Promise<number> {
   return db.transaction(async (tx) => {
     const values = {
@@ -26,6 +33,10 @@ export async function upsertEpd(
       sourceUrl: epd.sourceUrl,
       pdfPage: epd.pdfPage,
       documentCode: epd.documentCode,
+      scheme: epd.scheme,
+      standard: epd.standard,
+      referenceYear: epd.referenceYear,
+      publicationDate: epd.publicationDate,
       qualityFlags: epd.qualityFlags,
       teamId: epd.teamId ?? null,
       confirmed: epd.confirmed ?? true,
@@ -42,6 +53,9 @@ export async function upsertEpd(
       epdId: row.id,
       stage: stage as Stage,
       gwpTotal: gwp!,
+      gwpFossil: split[stage as Stage]?.fossil ?? null,
+      gwpBiogenic: split[stage as Stage]?.biogenic ?? null,
+      gwpLuluc: split[stage as Stage]?.luluc ?? null,
       pdfPage: stagePages[stage as Stage] ?? null,
     }));
     if (stageRows.length) await tx.insert(epdStageValues).values(stageRows);
@@ -49,17 +63,29 @@ export async function upsertEpd(
   });
 }
 
+/** Stores a normalized Quarry / soda4LCA EPD with its stages and GWP split. */
+export function upsertNormalizedEpd(n: {
+  epd: Parameters<typeof upsertEpd>[0];
+  stages: Partial<Record<Stage, number>>;
+  split: Partial<Record<Stage, GwpSplit>>;
+}): Promise<number> {
+  return upsertEpd(n.epd, n.stages, {}, n.split);
+}
+
 export async function loadEpds(ids: number[]): Promise<Map<number, EpdWithStages>> {
   const out = new Map<number, EpdWithStages>();
   if (!ids.length) return out;
   const rows = await db.select().from(epds).where(inArray(epds.id, ids));
   const sv = await db.select().from(epdStageValues).where(inArray(epdStageValues.epdId, ids));
-  for (const r of rows) out.set(r.id, { ...r, stages: {}, stagePages: {} });
+  for (const r of rows) out.set(r.id, { ...r, stages: {}, stagePages: {}, split: {} });
   for (const s of sv) {
     const e = out.get(s.epdId);
     if (!e) continue;
     e.stages[s.stage] = s.gwpTotal;
     e.stagePages[s.stage] = s.pdfPage;
+    if (s.gwpFossil !== null || s.gwpBiogenic !== null || s.gwpLuluc !== null) {
+      e.split[s.stage] = { fossil: s.gwpFossil, biogenic: s.gwpBiogenic, luluc: s.gwpLuluc };
+    }
   }
   return out;
 }
@@ -126,6 +152,8 @@ export function cacheCandidateSummary(e: EpdWithStages) {
     stages: Object.keys(e.stages),
     a1a3_gwp: e.stages['A1-A3'] ?? null,
     valid_until: e.validUntil,
-    quality_flags: e.qualityFlags,
+    scheme: e.scheme,
+    standard: e.standard,
+    quality_flags: currentQualityFlags(e.qualityFlags, e.validUntil, todayIso()),
   };
 }

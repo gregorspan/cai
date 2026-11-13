@@ -6,7 +6,7 @@ import { computeLine, type EngineEpd, type EngineLine, type LineResult } from '@
 import { callTool, type ToolSpec } from '@/lib/ai/llm';
 import { getProduct } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
-import { upsertEpd } from '@/lib/epd/store';
+import { upsertNormalizedEpd } from '@/lib/epd/store';
 import { makeQueries, quarryCandidates } from '@/lib/match/matchLineItem';
 import { computeForVariant, recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 import { selectSwaps, type SwapOption } from './select';
@@ -147,7 +147,7 @@ export async function createOptimizedVariant(variantId: number, swaps: z.infer<t
   for (const s of swaps) {
     const n = normalizeQuarryProduct(await getProduct(s.quarryProductId));
     if (!n) throw new Error(`Quarry product ${s.quarryProductId} has no GWP data`);
-    epdBySwap.push(await upsertEpd(n.epd, n.stages));
+    epdBySwap.push(await upsertNormalizedEpd(n));
   }
   const [src] = await db.select().from(variants).where(eq(variants.id, variantId));
   // Copy the latest version only; the new variant starts at version 1.
