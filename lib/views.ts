@@ -3,7 +3,8 @@ import { redirect, notFound } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
 import { getUser } from '@/lib/db/queries';
 import { ifcElements, lineItems, materialPrices, matches, projects, receipts, teamMembers, variantModels, variants, epds } from '@/lib/db/schema';
-import { STAGE_GROUPS, type VariantResult } from '@/lib/calc/engine';
+import { STAGE_GROUPS, type EngineLine, type VariantResult } from '@/lib/calc/engine';
+import type { QuantitySources } from '@/lib/calc/montecarlo';
 import { STOREY_GROUPS, aggregateByStorey, elementsByLine, type StoreyRow } from '@/lib/calc/storeys';
 import { getEntitlements } from '@/lib/entitlements';
 import { computeForVariant, loadResultLedger, versionsFor } from '@/lib/variants/calc';
@@ -33,6 +34,10 @@ export type VariantSummary = {
   ifcFilename: string | null;
   ifcWarning: string | null;
   result: VariantResult | null;
+  /** Engine inputs the result was computed from (for the Monte Carlo ranges, #8) */
+  lines: EngineLine[] | null;
+  /** Quantity source per line item and layer, which picks the Monte Carlo quantity range */
+  quantitySources: QuantitySources | null;
 };
 
 export async function projectView(teamId: number, projectId: number, allStages: boolean) {
@@ -41,6 +46,7 @@ export async function projectView(teamId: number, projectId: number, allStages: 
   const vs = await db.select().from(variants).where(eq(variants.projectId, projectId)).orderBy(asc(variants.id));
   const summaries: VariantSummary[] = [];
   for (const v of vs) {
+    const computed = v.status === 'ready' ? await computeForVariant(v.id, { allStages }) : null;
     summaries.push({
       id: v.id,
       name: v.name,
@@ -49,7 +55,14 @@ export async function projectView(teamId: number, projectId: number, allStages: 
       boqFilename: v.boqFilename,
       ifcFilename: v.ifcFilename,
       ifcWarning: v.ifcWarning,
-      result: v.status === 'ready' ? (await computeForVariant(v.id, { allStages })).result : null,
+      result: computed?.result ?? null,
+      lines: computed?.lines ?? null,
+      quantitySources: computed
+        ? {
+            lines: Object.fromEntries(computed.data.lineRows.map((l) => [l.id, l.source])),
+            layers: Object.fromEntries(computed.data.layerRows.map((l) => [l.id, l.source])),
+          }
+        : null,
     });
   }
   return { project, variants: summaries };

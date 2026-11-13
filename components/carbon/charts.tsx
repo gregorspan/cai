@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, ErrorBar } from 'recharts';
 import { AXIS_TEXT, GRID, MUTED, SERIES, SINGLE } from './palette';
 
 const kg = (v: number) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} t`;
@@ -30,23 +30,42 @@ export function StageGroupChart({ data }: { data: StageGroupDatum[] }) {
   );
 }
 
-export type ComparisonDatum = { group: string } & Record<string, number | string>;
+export type ComparisonDatum = { group: string } & Record<string, number | string | [number, number]>;
 
-/** Variants side by side: grouped bars per stage group, one fixed hue per variant. */
-export function ComparisonChart({ data, variants }: { data: ComparisonDatum[]; variants: string[] }) {
+/** Key of the error-bar field for a variant: [below, above] offsets from the bar value (P5–P95). */
+export const rangeKey = (variant: string) => `${variant}__p5p95`;
+
+/**
+ * Variants side by side: grouped bars per stage group, one fixed hue per variant.
+ * With `withRanges`, each bar carries a P5–P95 error bar from the Monte Carlo run (#8).
+ */
+export function ComparisonChart({ data, variants, withRanges = false }: { data: ComparisonDatum[]; variants: string[]; withRanges?: boolean }) {
   const shown = variants.slice(0, SERIES.length);
   return (
-    <div className="h-72 w-full" role="img" aria-label="Variant comparison by life-cycle stage group">
+    <div className="h-72 w-full" role="img" aria-label={`Variant comparison by life-cycle stage group${withRanges ? ', with P5–P95 uncertainty ranges' : ''}`}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="group" tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={{ stroke: GRID }} interval={0} />
           <YAxis tickFormatter={kg} tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={false} width={56} />
           <ReferenceLine y={0} stroke="#bdbcb5" />
-          <Tooltip formatter={(v, name) => [`${Math.round(Number(v)).toLocaleString('en-US')} kg CO₂e`, String(name)]} contentStyle={tooltipStyle} cursor={{ fill: '#f4f4f2' }} />
+          <Tooltip
+            formatter={(v, name, item) => {
+              const value = `${Math.round(Number(v)).toLocaleString('en-US')} kg CO₂e`;
+              const r = (item?.payload as Record<string, unknown> | undefined)?.[rangeKey(String(name))];
+              if (!withRanges || !Array.isArray(r)) return [value, String(name)];
+              const lo = Math.round(Number(v) - r[0]).toLocaleString('en-US');
+              const hi = Math.round(Number(v) + r[1]).toLocaleString('en-US');
+              return [`${value} (P5–P95 ${lo} to ${hi})`, String(name)];
+            }}
+            contentStyle={tooltipStyle}
+            cursor={{ fill: '#f4f4f2' }}
+          />
           <Legend wrapperStyle={{ fontSize: 12, color: AXIS_TEXT }} iconType="square" />
           {shown.map((v, i) => (
-            <Bar key={v} dataKey={v} name={v} fill={SERIES[i]} radius={[4, 4, 0, 0]} maxBarSize={40} />
+            <Bar key={v} dataKey={v} name={v} fill={SERIES[i]} radius={[4, 4, 0, 0]} maxBarSize={40}>
+              {withRanges && <ErrorBar dataKey={rangeKey(v)} width={4} strokeWidth={1.25} stroke="#3d3c38" direction="y" />}
+            </Bar>
           ))}
         </BarChart>
       </ResponsiveContainer>
