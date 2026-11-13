@@ -15,13 +15,21 @@ export type ParsedIfcElement = {
   materialNames: string[];
   volumeM3: number | null;
   areaM2: number | null;
+  /** IfcBuildingStorey the element is contained in (IfcRelContainedInSpatialStructure), if any */
+  storeyName: string | null;
+  /** Storey elevation in metres */
+  storeyElevation: number | null;
 };
+
+export type ParsedStorey = { globalId: string; name: string | null; elevationM: number | null };
 
 export type ParsedIfc = {
   schema: string;
   projectName: string | null;
   buildingName: string | null;
   elements: ParsedIfcElement[];
+  /** Building storeys, lowest first */
+  storeys: ParsedStorey[];
   entityCounts: Record<string, number>;
   hasBaseQuantities: boolean;
 };
@@ -121,6 +129,71 @@ export function decodeIfcString(s: string | null): string | null {
     );
 }
 
+const SI_PREFIX: Record<string, number> = { KILO: 1e3, HECTO: 1e2, DECA: 1e1, DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6 };
+
+/** Metres per model length unit (SI length unit of the project; 1 if none or not SI). */
+function lengthScale(api: WebIFC.IfcAPI, modelID: number): number {
+  for (const id of ids(api.GetLineIDsWithType(modelID, WebIFC.IFCSIUNIT))) {
+    const u = api.GetLine(modelID, id, false);
+    if (val(u.UnitType) !== 'LENGTHUNIT') continue;
+    const prefix = val(u.Prefix);
+    return prefix ? SI_PREFIX[String(prefix)] ?? 1 : 1;
+  }
+  return 1;
+}
+
+function readStoreys(api: WebIFC.IfcAPI, modelID: number) {
+  const scale = lengthScale(api, modelID);
+  const out = ids(api.GetLineIDsWithType(modelID, WebIFC.IFCBUILDINGSTOREY)).map((expressId) => {
+    const s = api.GetLine(modelID, expressId, false);
+    const elev = val(s.Elevation);
+    return {
+      expressId,
+      globalId: String(val(s.GlobalId)),
+      name: decodeIfcString(val(s.Name)) ?? decodeIfcString(val(s.LongName)),
+      elevationM: typeof elev === 'number' ? Math.round(elev * scale * 1e6) / 1e6 : null,
+    };
+  });
+  return out.sort((a, b) => (a.elevationM ?? Infinity) - (b.elevationM ?? Infinity));
+}
+
+/**
+ * Resolves the storey an element belongs to. Direct containment (IfcRelContainedInSpatialStructure)
+ * first; elements contained in a space or decomposed from another element (IfcRelAggregates /
+ * IfcRelNests, e.g. stair flights) inherit the storey of their parent.
+ */
+function storeyResolver(api: WebIFC.IfcAPI, modelID: number, storeyIds: Set<number>) {
+  const parent = new Map<number, number>();
+  for (const relId of ids(api.GetLineIDsWithType(modelID, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE))) {
+    const rel = api.GetLine(modelID, relId, false);
+    const structure = refId(rel.RelatingStructure);
+    if (structure === null) continue;
+    for (const el of rel.RelatedElements ?? []) {
+      const eid = refId(el);
+      if (eid !== null) parent.set(eid, structure);
+    }
+  }
+  for (const type of [WebIFC.IFCRELAGGREGATES, WebIFC.IFCRELNESTS]) {
+    for (const relId of ids(api.GetLineIDsWithType(modelID, type))) {
+      const rel = api.GetLine(modelID, relId, false);
+      const whole = refId(rel.RelatingObject);
+      if (whole === null) continue;
+      for (const part of rel.RelatedObjects ?? []) {
+        const pid = refId(part);
+        if (pid !== null && !parent.has(pid)) parent.set(pid, whole);
+      }
+    }
+  }
+  return (id: number): number | null => {
+    let cur: number | undefined = id;
+    for (let depth = 0; cur !== undefined && depth < 16; depth++) {
+      if (storeyIds.has(cur)) return cur;
+      cur = parent.get(cur);
+    }
+    return null;
+  };
+}
+
 export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
   const api = await getApi();
   const modelID = api.OpenModel(data);
@@ -208,6 +281,10 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
       }
     }
 
+    const storeys = readStoreys(api, modelID);
+    const storeyOf = storeyResolver(api, modelID, new Set(storeys.map((s) => s.expressId)));
+    const storeyById = new Map(storeys.map((s) => [s.expressId, s]));
+
     const elements: ParsedIfcElement[] = [];
     for (const [ifcType, type] of Object.entries(ELEMENT_TYPES)) {
       for (const id of ids(api.GetLineIDsWithType(modelID, type))) {
@@ -220,7 +297,9 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
           tag: decodeIfcString(val(el.Tag)),
           materialNames: [...new Set(materials.get(id) ?? [])],
           volumeM3: q?.volume ?? null,
-          areaM2: q?.area ?? null
+          areaM2: q?.area ?? null,
+          storeyName: storeyById.get(storeyOf(id) ?? -1)?.name ?? null,
+          storeyElevation: storeyById.get(storeyOf(id) ?? -1)?.elevationM ?? null
         });
       }
     }
@@ -240,6 +319,7 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
       projectName: first(WebIFC.IFCPROJECT),
       buildingName: first(WebIFC.IFCBUILDING),
       elements,
+      storeys: storeys.map(({ globalId, name, elevationM }) => ({ globalId, name, elevationM })),
       entityCounts,
       hasBaseQuantities
     };

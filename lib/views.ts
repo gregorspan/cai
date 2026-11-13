@@ -4,6 +4,7 @@ import { db } from '@/lib/db/drizzle';
 import { getUser } from '@/lib/db/queries';
 import { ifcElements, lineItems, materialPrices, matches, projects, receipts, teamMembers, variantModels, variants, epds } from '@/lib/db/schema';
 import { STAGE_GROUPS, type VariantResult } from '@/lib/calc/engine';
+import { STOREY_GROUPS, aggregateByStorey, elementsByLine, type StoreyRow } from '@/lib/calc/storeys';
 import { getEntitlements } from '@/lib/entitlements';
 import { computeForVariant, versionsFor } from '@/lib/variants/calc';
 import { quarryStatus } from '@/lib/quarry/client';
@@ -72,7 +73,15 @@ export async function variantView(teamId: number, projectId: number, variantId: 
     .orderBy(asc(ifcElements.ifcType), asc(ifcElements.tag));
   const recs = await db.select().from(receipts).where(eq(receipts.variantId, variantId)).orderBy(desc(receipts.createdAt)).limit(5);
   const [model] = await db.select({ filename: variantModels.filename }).from(variantModels).where(eq(variantModels.variantId, variantId));
-  return { ...row, data, result, ifcElements: els, receipts: recs, quarry: quarryStatus(), modelFilename: model?.filename ?? null, versions, version, isLatest };
+  const byStorey = els.length ? aggregateByStorey(result.lines, elementsByLine(data.lineRows, els), result.byStageGroup) : [];
+  return { ...row, data, result, ifcElements: els, byStorey, receipts: recs, quarry: quarryStatus(), modelFilename: model?.filename ?? null, versions, version, isLatest };
+}
+
+/** Chart rows for the per-storey stacked bars; series are the stage groups with any carbon. */
+export function storeyChartData(rows: StoreyRow[]) {
+  const series = STOREY_GROUPS.filter((g) => rows.some((r) => r.groups[g.key] !== 0)).map((g) => ({ key: g.key, label: g.label }));
+  const data = rows.map((r) => ({ storey: r.elevation === null ? r.name : `${r.name} (${r.elevation} m)`, ...r.groups }));
+  return { series, data };
 }
 
 export function stageGroupData(result: VariantResult) {

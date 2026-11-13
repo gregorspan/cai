@@ -121,6 +121,8 @@ export function ifcElementRows(
       materialNames: el.materialNames,
       volumeM3: el.volumeM3,
       areaM2: el.areaM2,
+      storeyName: el.storeyName,
+      storeyElevation: el.storeyElevation,
       lineItemId: link?.lineItemId ?? null,
       linkMethod: link?.method ?? null,
     };

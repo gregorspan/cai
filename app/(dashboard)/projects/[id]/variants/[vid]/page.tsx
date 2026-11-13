@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { fmtKg, fmtT } from '@/lib/format';
-import { pageTeam, stageGroupData, variantView } from '@/lib/views';
-import { StageGroupChart } from '@/components/carbon/charts';
+import { pageTeam, stageGroupData, storeyChartData, variantView } from '@/lib/views';
+import { StageGroupChart, StoreyChart } from '@/components/carbon/charts';
 import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance } from '@/components/carbon/provenance';
 import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
@@ -206,6 +206,34 @@ export default async function VariantPage({
               </div>
             </section>
           </div>
+
+          <section className="rounded-xl border bg-white p-4">
+            <h2 className="font-medium text-gray-900">By storey ({ent.allStages ? 'A–C, declared stages' : 'A1–A3'})</h2>
+            <p className="text-xs text-gray-500">
+              Where in the building the carbon sits. Each material line takes the storey of its IFC elements; a line whose elements span several storeys is split by element volume (area if a volume is missing).
+            </p>
+            {v.byStorey.length ? (
+              <>
+                {v.ifcElements.every((e) => e.storeyName === null) && (
+                  <p className="mt-2 text-xs text-amber-700">This model was imported before storeys were read, so all of it shows as “No storey in model”. Import the variant again to place carbon on storeys.</p>
+                )}
+                <StoreyChart {...storeyChartData(v.byStorey)} />
+                <table className="mt-2 text-sm">
+                  <tbody>
+                    {v.byStorey.map((r) => (
+                      <tr key={r.key}>
+                        <td className="py-0.5 pr-6 text-gray-700">{r.name}{r.elevation !== null && <span className="text-xs text-gray-500"> · {r.elevation} m</span>}</td>
+                        <td className="text-right tabular-nums">{fmtT(r.total)} t</td>
+                        <td className="pl-4 text-right text-xs text-gray-500">{r.lines} lines</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-gray-600">No IFC model with storeys is attached to this variant, so carbon cannot be placed on storeys.</p>
+            )}
+          </section>
 
           <section className="rounded-xl border bg-white">
             <h2 className="px-4 pt-4 font-medium text-gray-900">Top 10 carbon <Term k="hotspot">hotspots</Term> (A1–A3)</h2>
