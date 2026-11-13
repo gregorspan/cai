@@ -118,14 +118,18 @@ export async function loadVariantData(variantId: number, versionId?: number | nu
   return { lines, epds: epdMap, matchRows, lineRows, layerRows };
 }
 
-export async function computeForVariant(variantId: number, opts: { allStages: boolean; versionId?: number | null }) {
+/**
+ * `includeBiogenic` is the display toggle (issue #7, default true = GWP-total). Recalculation,
+ * stored results and receipts always use the default.
+ */
+export async function computeForVariant(variantId: number, opts: { allStages: boolean; versionId?: number | null; includeBiogenic?: boolean }) {
   const [row] = await db
     .select({ gfa: projects.gfaM2 })
     .from(variants)
     .innerJoin(projects, eq(projects.id, variants.projectId))
     .where(eq(variants.id, variantId));
   const data = await loadVariantData(variantId, opts.versionId);
-  const result = computeVariant(limitStages(data.lines, opts.allStages), { gfaM2: row?.gfa ?? null });
+  const result = computeVariant(limitStages(data.lines, opts.allStages), { gfaM2: row?.gfa ?? null, includeBiogenic: opts.includeBiogenic ?? true });
   return { data, result };
 }
 
