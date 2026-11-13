@@ -3,7 +3,7 @@ import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, stageGroupData, storeyChartData, variantView } from '@/lib/views';
 import { StageGroupChart, StoreyChart } from '@/components/carbon/charts';
 import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
-import { Provenance } from '@/components/carbon/provenance';
+import { Provenance, type ProvenanceInfo, type ResultStampInfo } from '@/components/carbon/provenance';
 import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
 import { MaterialsTable, type MaterialRow } from './materials-table';
 import { OptimizePanel } from './optimize-panel';
@@ -23,6 +23,23 @@ const TABS = [
   ['optimize', 'Optimize', 'Let the app suggest lower-carbon alternatives for the biggest sources.'],
   ['receipt', 'Receipt', 'Create a file that proves how every number was calculated, so others can check it.'],
 ] as const;
+
+type LedgerEntry = { stage: string; kgCo2e: number; methodVersion: string; calcVersion: string; createdAt: Date; epdVersion: Date | null; isCurrent: boolean };
+
+/** Adds the stored A1-A3 result stamp (current row) and earlier superseded rows to the evidence. */
+function withStamp(p: ProvenanceInfo | null, entries: LedgerEntry[]): ProvenanceInfo | null {
+  if (!p) return p;
+  const toInfo = (e: LedgerEntry): ResultStampInfo => ({
+    kgCo2e: e.kgCo2e,
+    methodVersion: e.methodVersion,
+    calcVersion: e.calcVersion,
+    at: e.createdAt.toISOString(),
+    epdVersion: e.epdVersion ? e.epdVersion.toISOString() : null,
+  });
+  const a1a3 = entries.filter((e) => e.stage === 'A1-A3');
+  const current = a1a3.find((e) => e.isCurrent);
+  return { ...p, stamp: current ? toInfo(current) : null, history: a1a3.filter((e) => !e.isCurrent).slice(0, 5).map(toInfo) };
+}
 
 export default async function VariantPage({
   params,
@@ -64,7 +81,7 @@ export default async function VariantPage({
       conversion: l.conversion.note || m?.conversionNote || null,
       factor: l.conversion.factor,
       a1a3: l.a1a3,
-      provenance: withQuantitySource(a1a3Provenance(l), line.source),
+      provenance: withStamp(withQuantitySource(a1a3Provenance(l), line.source), v.ledger.history.get(l.lineItemId) ?? []),
       included: l.included,
       exclusionReason: l.exclusionReason,
       declaredStages: l.declaredStages,

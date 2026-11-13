@@ -13,7 +13,7 @@ import {
   index,
   customType,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import { QUANTITY_SOURCES, type QuantitySource } from '../import/quantity-source';
 
 export { QUANTITY_SOURCES, type QuantitySource };
@@ -359,6 +359,13 @@ export const matches = pgTable('matches', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
+/**
+ * Calculated kg CO₂e per line and stage, scoped to a model version. Append-only: recalculating
+ * a version inserts new rows and marks the rows they replace (same version) as superseded
+ * (`is_current = false`); values are never changed or deleted, and other versions' rows are not
+ * touched. Line items belong to one version, so "one current row per line and stage" is also
+ * one per version. Totals and comparisons read `is_current` rows of the latest version only.
+ */
 export const results = pgTable(
   'results',
   {
@@ -373,9 +380,23 @@ export const results = pgTable(
     stage: varchar('stage', { length: 8 }).$type<Stage>().notNull(),
     kgCo2e: num('kg_co2e').notNull(),
     calcVersion: varchar('calc_version', { length: 20 }).notNull(),
+    /** METHOD_VERSION in lib/calc/engine.ts; 'unstamped' for rows written before stamping existed */
+    methodVersion: varchar('method_version', { length: 40 }).notNull().default('unstamped'),
+    /** EPD used for this value */
+    epdId: integer('epd_id').references(() => epds.id),
+    /** Dataset version of that EPD (its `fetched_at` at calculation time) */
+    epdVersion: timestamp('epd_version'),
+    isCurrent: boolean('is_current').notNull().default(true),
+    /** Row that replaced this one (same line and stage); null while current or when the line dropped out */
+    supersededBy: integer('superseded_by'),
+    supersededAt: timestamp('superseded_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (t) => [index('results_variant_idx').on(t.variantId), index('results_version_idx').on(t.modelVersionId)]
+  (t) => [
+    index('results_variant_idx').on(t.variantId),
+    index('results_version_idx').on(t.modelVersionId),
+    uniqueIndex('results_current_line_stage_uq').on(t.lineItemId, t.stage).where(sql`${t.isCurrent}`),
+  ]
 );
 
 export const materialPrices = pgTable(
@@ -427,3 +448,4 @@ export type NewEpd = typeof epds.$inferInsert;
 export type EpdStageValue = typeof epdStageValues.$inferSelect;
 export type Match = typeof matches.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
+export type ResultRow = typeof results.$inferSelect;
