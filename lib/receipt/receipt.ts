@@ -98,6 +98,8 @@ export type ReceiptMeta = {
 };
 
 export function buildReceiptPayload(result: VariantResult, meta: ReceiptMeta): ReceiptPayload {
+  // Receipts are always GWP-total; the biogenic toggle only changes what is displayed (decision 69).
+  if (result.biogenic && !result.biogenic.included) throw new Error('receipts are built from GWP-total (biogenic carbon included)');
   type Part = Pick<LineResult, 'included' | 'epd' | 'conversion' | 'stages' | 'effectiveStatus' | 'confidence'>;
   const toReceiptLine = (l: LineResult, part: Part, layer?: LayerResult): ReceiptLine => {
     const extra = meta.lineExtras.get(l.lineItemId);

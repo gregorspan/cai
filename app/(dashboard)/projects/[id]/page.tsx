@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { STAGE_GROUPS } from '@/lib/calc/engine';
 import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, projectView } from '@/lib/views';
@@ -9,14 +10,18 @@ import { AddVariantForm } from './add-variant-form';
 import { MatchRunner } from './match-runner';
 import { ProjectSettings } from './project-settings';
 import { RecommendationCard } from './recommendation';
+import { UncertaintyComparison } from './uncertainty';
 import { recommend } from '@/lib/recommend';
 import { compareCompleteness } from '@/lib/completeness/compare';
+import { BiogenicToggle } from '@/components/carbon/biogenic-toggle';
+import { getIncludeBiogenic } from '@/lib/prefs';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { teamId, ent } = await pageTeam();
-  const { project, variants } = await projectView(teamId, Number((await params).id), ent.allStages);
+  const includeBiogenic = await getIncludeBiogenic();
+  const { project, variants } = await projectView(teamId, Number((await params).id), ent.allStages, includeBiogenic);
   const ready = variants.filter((v) => v.result);
   const groups = ent.allStages ? STAGE_GROUPS : STAGE_GROUPS.filter((g) => g.key === 'product');
   const chartData = groups.map((g) => ({
@@ -124,16 +129,31 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-gray-500">t CO₂e = tonnes of CO₂ equivalent; lower is better. Coverage = share of bill-of-quantities lines included in the total (below 100 % means some materials still need an EPD; open the variant to see why). Module D is reported separately and never added.</p>
+        <p className="mt-2 text-xs text-gray-500">t CO₂e = tonnes of CO₂ equivalent; lower is better. Coverage = share of bill-of-quantities lines included in the total (below 100 % means some materials still need an EPD; open the variant to see why). Module D is reported separately and never added. {includeBiogenic ? 'Values are GWP-total (biogenic carbon included).' : 'Biogenic carbon is excluded (GWP-fossil + GWP-luluc) where the EPD declares the split; other lines use GWP-total.'}</p>
       </section>
 
       {ready.length >= 1 && (
         <section className="rounded-xl border bg-white p-4">
           <h2 className="text-lg font-medium text-gray-900">Comparison by <Term k="stages">life-cycle stage</Term></h2>
           <p className="text-xs text-gray-500">Each group of bars is one phase of the building&apos;s life; each colour is one variant. Shorter bars mean less carbon.</p>
+          <div className="mt-2"><BiogenicToggle on={includeBiogenic} /></div>
           {!ent.allStages && <Banner tone="blue">Free plan: only A1–A3 is shown. Studio shows A4–C4 and D.</Banner>}
-          <ComparisonChart data={chartData} variants={ready.map((v) => v.name)} />
+          <Suspense fallback={<ComparisonChart data={chartData} variants={ready.map((v) => v.name)} />}>
+            <UncertaintyComparison variants={ready.map((v) => ({ id: v.id, name: v.name, lines: v.lines!, quantitySources: v.quantitySources }))} groups={groups} allStages={ent.allStages} />
+          </Suspense>
           {ready.length > 4 && <p className="text-xs text-gray-500">The chart shows the first 4 variants; the table lists all.</p>}
+        </section>
+      )}
+
+      {ready.length >= 2 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+          <div>
+            <h2 className="text-lg font-medium text-gray-900">Whole-life carbon over time</h2>
+            <p className="text-sm text-gray-600">Add each variant&apos;s annual energy use and replacements to see which one is lower after 20, 30 or 50 years, and when it breaks even.</p>
+          </div>
+          <Link href={`/projects/${project.id}/whole-life`} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
+            Compare over time
+          </Link>
         </section>
       )}
 
