@@ -1,0 +1,193 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/lib/db/drizzle';
+import { ifcElements, lineItems, matches, materialPrices, variantModels, variants } from '@/lib/db/schema';
+import { computeLine, type EngineEpd, type EngineLine, type LineResult } from '@/lib/calc/engine';
+import { callTool, type ToolSpec } from '@/lib/ai/llm';
+import { getProduct } from '@/lib/quarry/client';
+import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
+import { upsertEpd } from '@/lib/epd/store';
+import { makeQueries, quarryCandidates } from '@/lib/match/matchLineItem';
+import { computeForVariant, recalculateVariant } from '@/lib/variants/calc';
+import { selectSwaps, type SwapOption } from './select';
+
+const MAX_GROUPS = 6;
+
+const filterSchema = z.object({
+  candidates: z.array(z.object({ id: z.string(), equivalent: z.boolean(), reason: z.string().max(300) })),
+});
+const filterTool: ToolSpec<z.infer<typeof filterSchema>> = {
+  name: 'filter_alternatives',
+  description: 'For every candidate, say whether it is functionally equivalent to the current material in this building element, with a short reason.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      candidates: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            equivalent: { type: 'boolean' },
+            reason: { type: 'string', description: 'One short sentence.' },
+          },
+          required: ['id', 'equivalent', 'reason'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['candidates'],
+    additionalProperties: false,
+  },
+  schema: filterSchema,
+};
+
+export const priceKey = (epd: { source: string; externalId: string }) => `${epd.source}:${epd.externalId}`;
+
+type Group = { key: string; materialText: string; lines: LineResult[]; engineLines: EngineLine[]; currentKg: number; current: EngineEpd };
+
+function groupHotspots(lines: LineResult[], engineLines: EngineLine[]): Group[] {
+  const byId = new Map(engineLines.map((l) => [l.lineItemId, l]));
+  const groups = new Map<string, Group>();
+  for (const l of lines) {
+    if (!l.included || !l.epd || l.a1a3 === null) continue;
+    const key = `${l.materialText}|${l.epd.externalId}`;
+    const g = groups.get(key) ?? { key, materialText: l.materialText, lines: [], engineLines: [], currentKg: 0, current: l.epd };
+    g.lines.push(l);
+    g.engineLines.push(byId.get(l.lineItemId)!);
+    g.currentKg += l.a1a3;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => b.currentKg - a.currentKg).slice(0, MAX_GROUPS);
+}
+
+export async function optimizeVariant(variantId: number, teamId: number, targetPct: number) {
+  const { data, result } = await computeForVariant(variantId, { allStages: true });
+  const totalKg = result.totals['A1-A3'];
+  const groups = groupHotspots(result.lines, data.lines);
+  const prices = await db.select().from(materialPrices).where(eq(materialPrices.teamId, teamId));
+  const price = (key: string, unit: string) => prices.find((p) => p.materialKey === key && p.unit === unit)?.eurPerUnit ?? null;
+
+  const options: SwapOption[] = [];
+  const errors: string[] = [];
+  for (const g of groups) {
+    try {
+      const first = g.lines[0];
+      const queries = await makeQueries(
+        { materialText: g.materialText, description: first.description, category: g.current.productName, elementType: first.elementType },
+        `Find lower-carbon alternative products with the same function as "${g.current.productName}" (e.g. lower-clinker cement, recycled content, bio-based). Include at least one query for the material itself.`
+      );
+      const currentProductId = g.current.externalId.split(':')[0];
+      const cands = (await quarryCandidates(queries, 12)).filter((c) => String(c.summary.id) !== currentProductId);
+      if (!cands.length) continue;
+      const verdict = await callTool({
+        system: 'You review substitution candidates for a building material. Mark a candidate equivalent only if it can replace the current material in the same element with the same function (structure, insulation, finish…). Do not judge carbon; that is computed elsewhere.',
+        tool: filterTool,
+        maxTokens: 6000,
+        content: JSON.stringify({
+          current: { material: g.materialText, element: first.elementType, description: first.description, epd: g.current.productName },
+          candidates: cands.map((c) => ({ ...c.summary, id: String(c.summary.id) })),
+        }),
+      });
+      for (const v of verdict.candidates) {
+        if (!v.equivalent) continue;
+        const cand = cands.find((c) => String(c.summary.id) === v.id);
+        if (!cand) continue;
+        const n = normalizeQuarryProduct(cand.raw);
+        if (!n) continue;
+        const alt: EngineEpd = { ...n.epd, stages: n.stages };
+        let altKg = 0;
+        let ok = true;
+        for (const el of g.engineLines) {
+          const r = computeLine({ ...el, match: { status: 'confirmed', confidence: 1, epd: alt } });
+          if (!r.included || r.a1a3 === null) {
+            ok = false; // only swaps whose units convert cleanly
+            break;
+          }
+          altKg += r.a1a3;
+        }
+        if (!ok) continue;
+        // Cost delta only when both prices exist (per line unit).
+        let cost = 0;
+        const missing = new Set<string>();
+        for (const el of g.engineLines) {
+          const pc = price(priceKey(g.current), el.unit);
+          const pa = price(priceKey(alt), el.unit);
+          if (pc === null) missing.add(`${g.current.productName} (€/${el.unit})`);
+          if (pa === null) missing.add(`${alt.productName} (€/${el.unit})`);
+          if (pc !== null && pa !== null) cost += el.quantity * (pa - pc);
+        }
+        options.push({
+          groupKey: g.key,
+          materialText: g.materialText,
+          lineItemIds: g.lines.map((l) => l.lineItemId),
+          currentKg: g.currentKg,
+          current: { externalId: g.current.externalId, productName: g.current.productName, source: g.current.source },
+          alternative: { externalId: alt.externalId, productName: alt.productName, source: 'quarry', quarryProductId: Number(v.id), reason: v.reason },
+          alternativeKg: altKg,
+          costDeltaEur: missing.size ? null : cost,
+          missingPrices: [...missing],
+        });
+      }
+    } catch (e) {
+      errors.push(`${g.materialText}: ${(e as Error).message}`);
+    }
+  }
+  return { totalKg, targetPct, ...selectSwaps(options, totalKg, targetPct), errors, hotspotGroups: groups.map((g) => ({ material: g.materialText, epd: g.current.productName, kg: g.currentKg })) };
+}
+
+export const applySwapsSchema = z.object({
+  swaps: z.array(z.object({ lineItemIds: z.array(z.number().int()).min(1), quarryProductId: z.number().int() })).min(1),
+});
+
+/** Copies a variant into "<name> – optimized" and applies the swapped EPDs (status confirmed). */
+export async function createOptimizedVariant(variantId: number, swaps: z.infer<typeof applySwapsSchema>['swaps']) {
+  // Resolve EPDs first (network), then write everything in one transaction.
+  const epdBySwap: number[] = [];
+  for (const s of swaps) {
+    const n = normalizeQuarryProduct(await getProduct(s.quarryProductId));
+    if (!n) throw new Error(`Quarry product ${s.quarryProductId} has no GWP data`);
+    epdBySwap.push(await upsertEpd(n.epd, n.stages));
+  }
+  const [src] = await db.select().from(variants).where(eq(variants.id, variantId));
+  const srcLines = await db.select().from(lineItems).where(eq(lineItems.variantId, variantId));
+  const srcMatches = srcLines.length ? await db.select().from(matches).where(inArray(matches.lineItemId, srcLines.map((l) => l.id))) : [];
+  const srcEls = await db.select().from(ifcElements).where(eq(ifcElements.variantId, variantId));
+
+  const newId = await db.transaction(async (tx) => {
+    const [v] = await tx
+      .insert(variants)
+      .values({ projectId: src.projectId, name: `${src.name} – optimized`, boqFilename: src.boqFilename, ifcFilename: src.ifcFilename, ifcWarning: src.ifcWarning, status: 'matching' })
+      .returning();
+    const idMap = new Map<number, number>();
+    for (const l of srcLines) {
+      const { id, variantId: _v, ...rest } = l;
+      const [n] = await tx.insert(lineItems).values({ ...rest, variantId: v.id }).returning({ id: lineItems.id });
+      idMap.set(id, n.id);
+    }
+    const swapFor = new Map<number, number>();
+    swaps.forEach((s, i) => s.lineItemIds.forEach((lid) => swapFor.set(lid, epdBySwap[i])));
+    for (const m of srcMatches) {
+      const swapped = swapFor.get(m.lineItemId);
+      await tx.insert(matches).values({
+        lineItemId: idMap.get(m.lineItemId)!,
+        epdId: swapped ?? m.epdId,
+        confidence: swapped ? 1 : m.confidence,
+        reasoning: swapped ? 'Swapped by the optimizer (user-applied).' : m.reasoning,
+        status: swapped ? 'confirmed' : m.status,
+        decidedStatus: swapped ? 'confirmed' : m.decidedStatus,
+      });
+    }
+    const [model] = await tx.select().from(variantModels).where(eq(variantModels.variantId, variantId));
+    if (model) await tx.insert(variantModels).values({ variantId: v.id, filename: model.filename, data: model.data });
+    if (srcEls.length) {
+      await tx.insert(ifcElements).values(
+        srcEls.map(({ id: _id, variantId: _v, lineItemId, ...rest }) => ({ ...rest, variantId: v.id, lineItemId: lineItemId ? idMap.get(lineItemId) ?? null : null }))
+      );
+    }
+    return v.id;
+  });
+  await recalculateVariant(newId);
+  await db.update(variants).set({ status: 'ready' }).where(and(eq(variants.id, newId)));
+  return newId;
+}

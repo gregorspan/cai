@@ -1,0 +1,246 @@
+import Link from 'next/link';
+import { fmtKg, fmtT } from '@/lib/format';
+import { pageTeam, stageGroupData, variantView } from '@/lib/views';
+import { StageGroupChart } from '@/components/carbon/charts';
+import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { Provenance } from '@/components/carbon/provenance';
+import { a1a3Provenance } from '@/components/carbon/provenance-data';
+import { MaterialsTable, type MaterialRow } from './materials-table';
+import { OptimizePanel } from './optimize-panel';
+import { ReceiptPanel } from './receipt-panel';
+import { cn } from '@/lib/utils';
+import { Term } from '@/components/carbon/term';
+import { ModelViewer, type ViewerElement } from '@/components/carbon/model-viewer';
+
+export const dynamic = 'force-dynamic';
+
+const TABS = [
+  ['overview', 'Overview', 'How much carbon this design causes and where it comes from.'],
+  ['model', '3D model', 'The building in 3D, coloured by how much carbon each element causes. Click an element to see its layers.'],
+  ['materials', 'Materials', 'Each material line, the EPD (verified product data) matched to it, and its carbon. Check and correct matches here.'],
+  ['ifc', 'IFC elements', 'The building elements (walls, slabs, windows…) from the 3D model and the material lines they link to.'],
+  ['optimize', 'Optimize', 'Let the app suggest lower-carbon alternatives for the biggest sources.'],
+  ['receipt', 'Receipt', 'Create a file that proves how every number was calculated, so others can check it.'],
+] as const;
+
+export default async function VariantPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; vid: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { id, vid } = await params;
+  const tab = (await searchParams).tab ?? 'overview';
+  const { teamId, ent } = await pageTeam();
+  const v = await variantView(teamId, Number(id), Number(vid), ent.allStages);
+  const { result, variant, project } = v;
+  const base = `/projects/${project.id}/variants/${variant.id}`;
+
+  const rows: MaterialRow[] = result.lines.map((l) => {
+    const m = v.data.matchRows.get(l.lineItemId);
+    const line = v.data.lineRows.find((x) => x.id === l.lineItemId)!;
+    const epd = m?.epdId ? v.data.epds.get(m.epdId) : undefined;
+    return {
+      lineItemId: l.lineItemId,
+      rowIndex: l.rowIndex,
+      code: line.code,
+      description: l.description,
+      material: l.materialText,
+      quantity: l.quantity,
+      unit: l.unit,
+      status: m?.status ?? null,
+      confidence: m?.confidence ?? null,
+      reasoning: m?.reasoning ?? null,
+      epd: epd
+        ? { id: epd.id, name: epd.productName, manufacturer: epd.manufacturer, url: epd.sourceUrl, code: epd.documentCode, flags: epd.qualityFlags, validUntil: epd.validUntil, source: epd.source, declared: `${epd.declaredUnitAmount} ${epd.declaredUnit}`, confirmed: epd.confirmed, page: epd.pdfPage }
+        : null,
+      conversion: l.conversion.note || m?.conversionNote || null,
+      factor: l.conversion.factor,
+      a1a3: l.a1a3,
+      provenance: a1a3Provenance(l),
+      included: l.included,
+      exclusionReason: l.exclusionReason,
+      declaredStages: l.declaredStages,
+    };
+  });
+
+  const tabInfo = TABS.find(([key]) => key === tab)?.[2];
+  const total = result.totals['A1-A3'];
+  const top = result.hotspots[0];
+  const topShare = top && total ? ((top.a1a3 ?? 0) / total) * 100 : null;
+
+  const lineById = new Map(result.lines.map((l) => [l.lineItemId, l]));
+  const viewerElements: ViewerElement[] = tab === 'model'
+    ? v.ifcElements.map((e) => {
+        const byGuid = v.data.lineRows.filter((r) => r.ifcGlobalId === e.globalId).map((r) => r.id);
+        const ids = byGuid.length ? byGuid : e.lineItemId ? [e.lineItemId] : [];
+        const layers = ids.flatMap((id) => {
+          const l = lineById.get(id);
+          return l ? [{ lineItemId: id, material: l.materialText, kg: l.a1a3, included: l.included, status: l.effectiveStatus, reason: l.exclusionReason }] : [];
+        });
+        const counted = layers.filter((l) => l.included && l.kg !== null);
+        return {
+          globalId: e.globalId,
+          ifcType: e.ifcType,
+          label: [e.tag, e.name].filter(Boolean).join(' · ') || e.ifcType,
+          kg: counted.length ? counted.reduce((a, l) => a + (l.kg ?? 0), 0) : null,
+          layers,
+        };
+      })
+    : [];
+
+  const lineName = new Map(result.lines.map((l) => [l.lineItemId, `${l.materialText} · ${l.description}`]));
+
+  return (
+    <main className="mx-auto w-full max-w-7xl px-4 py-8 space-y-6">
+      <div>
+        <Link href={`/projects/${project.id}`} className="text-sm text-gray-500 hover:underline">← {project.name}</Link>
+        <div className="mt-1 flex items-center gap-3">
+          <h1 className="text-2xl font-semibold text-gray-900">{variant.name}</h1>
+          <StatusChip status={variant.status} />
+        </div>
+        <p className="text-xs text-gray-500">{variant.boqFilename}{variant.ifcFilename ? ` + ${variant.ifcFilename}` : ''} · calc {result.calcVersion}</p>
+      </div>
+
+      {v.quarry.online === false && <Banner>Quarry offline, using cached data.</Banner>}
+      {variant.ifcWarning && <Banner tone="blue">{variant.ifcWarning}</Banner>}
+      {variant.status !== 'ready' && (
+        <Banner tone={variant.status === 'error' ? 'red' : 'blue'}>
+          Matching is not finished ({variant.status}). <Link href={`/projects/${project.id}`} className="underline">Resume matching on the project page.</Link>
+          {variant.statusMessage && <span className="mt-1 block whitespace-pre-wrap text-xs">{variant.statusMessage}</span>}
+        </Banner>
+      )}
+
+      <nav className="flex gap-1 border-b">
+        {TABS.map(([key, label]) => (
+          <Link key={key} href={`${base}?tab=${key}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm', tab === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800')}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {tabInfo && <p className="-mt-3 text-sm text-gray-600">{tabInfo}</p>}
+
+      {tab === 'overview' && (
+        <div className="space-y-6">
+          {total !== null && total !== undefined && total > 0 && (
+            <div className="rounded-xl border bg-white p-4 text-sm text-gray-700">
+              <b className="text-gray-900">In short:</b> making the materials for this design releases about{' '}
+              <b className="text-gray-900">{fmtT(total)} tonnes of CO₂e</b>
+              {result.totals.perM2A1A3 ? <> ({fmtKg(result.totals.perM2A1A3, 0)} kg per m² of floor area)</> : null}.
+              {top && topShare !== null && <> The biggest single source is <b className="text-gray-900">{top.materialText}</b> ({topShare.toFixed(0)}% of the total).</>}
+              {result.coverage.linesIncluded < result.coverage.linesTotal && (
+                <> {result.coverage.linesTotal - result.coverage.linesIncluded} of {result.coverage.linesTotal} material lines are not counted yet, so the total is incomplete; see below.</>
+              )}
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint="Making the materials" />
+            <StatTile label={<Term k="ac">A–C (declared stages)</Term>} value={ent.allStages ? fmtT(result.totals['A-C_declared']) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint={ent.allStages ? 'Whole life, as far as the EPDs declare it' : 'Studio plan'} />
+            <StatTile label={<>Per m² <Term k="gfa" /> (A1–A3)</>} value={fmtKg(result.totals.perM2A1A3, 1)} unit="kg CO₂e/m²" hint={project.gfaM2 ? `${project.gfaM2} m² floor area · for comparing buildings` : 'Set the floor area on the project'} />
+            <StatTile label={<Term k="d" align="right">Module D (separate)</Term>} value={ent.allStages ? fmtT(result.totals.D) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint="Recycling credits; never added to the total" />
+          </div>
+
+          {result.excluded.length > 0 && (
+            <Banner>
+              <b>{result.excluded.length} of {result.coverage.linesTotal} lines are excluded from the total.</b>{' '}
+              These materials have no reliable EPD yet, so their carbon is not counted. Confirm or change the match on the{' '}
+              <Link href={`${base}?tab=materials`} className="underline">Materials tab</Link>.
+              <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
+                {result.excluded.map((e) => (
+                  <li key={e.lineItemId}>row {e.rowIndex} · {e.materialText}: {e.reason}</li>
+                ))}
+              </ul>
+            </Banner>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="rounded-xl border bg-white p-4">
+              <h2 className="font-medium text-gray-900">By <Term k="stages">life-cycle stage</Term> group</h2>
+              <p className="text-xs text-gray-500">When in the building&apos;s life the carbon is released.</p>
+              <StageGroupChart data={stageGroupData(result).filter((d) => ent.allStages || d.key === 'product')} />
+              <p className="text-xs text-gray-500">
+                Coverage: {result.coverage.linesIncluded}/{result.coverage.linesTotal} lines.
+                {ent.allStages && <> Declared by every included line: {result.coverage.fullyDeclared.join(', ') || 'none'}. Partly declared: {result.coverage.partiallyDeclared.join(', ') || 'none'}. Undeclared stages are “not declared”, not zero.</>}
+              </p>
+            </section>
+            <section className="rounded-xl border bg-white p-4">
+              <h2 className="font-medium text-gray-900">By element type and material (A1–A3, t CO₂e)</h2>
+              <p className="text-xs text-gray-500">Left: which parts of the building (walls, slabs…). Right: which materials.</p>
+              <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
+                <table><tbody>{result.byElementType.map((b) => <tr key={b.key}><td className="py-0.5 text-gray-700">{b.key}</td><td className="text-right tabular-nums">{fmtT(b.a1a3)}</td></tr>)}</tbody></table>
+                <table><tbody>{result.byMaterial.map((b) => <tr key={b.key}><td className="py-0.5 text-gray-700">{b.key}</td><td className="text-right tabular-nums">{fmtT(b.a1a3)}</td></tr>)}</tbody></table>
+              </div>
+            </section>
+          </div>
+
+          <section className="rounded-xl border bg-white">
+            <h2 className="px-4 pt-4 font-medium text-gray-900">Top 10 carbon <Term k="hotspot">hotspots</Term> (A1–A3)</h2>
+            <p className="px-4 text-xs text-gray-500">The lines that cause the most carbon; the best place to start reducing. Hover a kg value to see how it was calculated.</p>
+            <table className="mt-2 min-w-full divide-y">
+              <thead className="bg-gray-50"><tr><Th>#</Th><Th>Line</Th><Th><Term k="epd" /></Th><Th className="text-right">Quantity</Th><Th className="text-right">kg CO₂e</Th><Th className="text-right">Share</Th></tr></thead>
+              <tbody className="divide-y">
+                {result.hotspots.map((h, i) => (
+                  <tr key={h.lineItemId}>
+                    <Td>{i + 1}</Td>
+                    <Td><div className="font-medium">{h.materialText}</div><div className="text-xs text-gray-500">row {h.rowIndex} · {h.description}</div></Td>
+                    <Td className="text-xs">{h.epd?.sourceUrl ? <a href={h.epd.sourceUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{h.epd.productName}</a> : h.epd?.productName}</Td>
+                    <Td className="text-right tabular-nums">{fmtKg(h.quantity, 2)} {h.unit}</Td>
+                    <Td className="text-right">{a1a3Provenance(h) ? <Provenance value={h.a1a3!} info={a1a3Provenance(h)!} /> : fmtKg(h.a1a3)}</Td>
+                    <Td className="text-right tabular-nums">{result.totals['A1-A3'] ? `${(((h.a1a3 ?? 0) / result.totals['A1-A3']) * 100).toFixed(1)}%` : '–'}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+      )}
+
+      {tab === 'model' && <ModelViewer variantId={variant.id} elements={viewerElements} hasModel={!!v.modelFilename} />}
+
+      {tab === 'materials' && <MaterialsTable rows={rows} />}
+
+      {tab === 'ifc' && (
+        <section className="overflow-x-auto rounded-xl border bg-white">
+          {v.ifcElements.length === 0 ? (
+            <p className="p-6 text-sm text-gray-500">No IFC elements for this variant.</p>
+          ) : (
+            <table className="min-w-full divide-y">
+              <thead className="bg-gray-50"><tr><Th>GlobalId</Th><Th>Type</Th><Th>Tag / name</Th><Th>Materials</Th><Th className="text-right">Volume m³</Th><Th className="text-right">Area m²</Th><Th>Linked line</Th></tr></thead>
+              <tbody className="divide-y">
+                {v.ifcElements.map((e) => (
+                  <tr key={e.id}>
+                    <Td className="font-mono text-xs">{e.globalId}</Td>
+                    <Td>{e.ifcType}</Td>
+                    <Td>{e.tag} <span className="text-xs text-gray-500">{e.name}</span></Td>
+                    <Td className="text-xs">{e.materialNames.join(', ') || '–'}</Td>
+                    <Td className="text-right tabular-nums">{fmtKg(e.volumeM3, 3)}</Td>
+                    <Td className="text-right tabular-nums">{fmtKg(e.areaM2, 2)}</Td>
+                    <Td className="text-xs">{e.lineItemId ? <>{lineName.get(e.lineItemId)} <span className="text-gray-400">({e.linkMethod === 'global_id' ? 'GlobalId' : 'material'})</span></> : <span className="text-gray-400">unlinked</span>}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="p-3 text-xs text-gray-500">Each element links to its line items by GlobalId (the bill of quantities lists one row per layer). Quantities used in the calculation come from the bill of quantities.</p>
+        </section>
+      )}
+
+      {tab === 'optimize' &&
+        (ent.optimizer ? (
+          <OptimizePanel variantId={variant.id} projectId={project.id} ready={variant.status === 'ready'} />
+        ) : (
+          <Locked feature="The optimizer">It proposes material swaps from Quarry to cut CO₂e by a target percentage.</Locked>
+        ))}
+
+      {tab === 'receipt' && (
+        <ReceiptPanel
+          variantId={variant.id}
+          ready={variant.status === 'ready'}
+          signed={ent.signedReceipts}
+          receipts={v.receipts.map((r) => ({ id: r.id, sha256: r.sha256, signed: !!r.hmac, createdAt: r.createdAt.toISOString(), verifyPaid: r.verifyPaid }))}
+        />
+      )}
+    </main>
+  );
+}

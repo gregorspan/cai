@@ -1,0 +1,65 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden: Stavba M – A beton with confirmed fixture EPDs > totals are stable 1`] = `
+{
+  "byElementType": [
+    [
+      "IfcSlab",
+      36744.98051691835,
+    ],
+    [
+      "IfcWall",
+      26022.731610500006,
+    ],
+    [
+      "IfcFooting",
+      10770.403106999998,
+    ],
+  ],
+  "byMaterial": [
+    [
+      "Armirani beton C25/30",
+      21,
+      53613.269700000004,
+    ],
+    [
+      "Armaturno jeklo B500B",
+      21,
+      11020.9899945,
+    ],
+    [
+      "Cementni estrih",
+      2,
+      5165.7880879183485,
+    ],
+    [
+      "Toplotna izolacija EPS",
+      9,
+      3738.0674519999993,
+    ],
+  ],
+  "excluded": 73,
+  "included": 53,
+  "top3": [
+    [
+      22,
+      8812.0445,
+    ],
+    [
+      18,
+      7712,
+    ],
+    [
+      28,
+      7712,
+    ],
+  ],
+  "totals": {
+    "A-C_declared": 91738.25772376446,
+    "A1-A3": 73538.11523441835,
+    "D": -3710.332478,
+    "perM2A1A3": null,
+    "perM2AToC": null,
+  },
+}
+`;

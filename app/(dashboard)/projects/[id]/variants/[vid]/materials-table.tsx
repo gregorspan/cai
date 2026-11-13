@@ -1,0 +1,250 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { Provenance, type ProvenanceInfo } from '@/components/carbon/provenance';
+import { fmtNum } from '@/lib/format';
+import { Term } from '@/components/carbon/term';
+
+export type MaterialRow = {
+  lineItemId: number;
+  rowIndex: number;
+  code: string | null;
+  description: string;
+  material: string;
+  quantity: number;
+  unit: string;
+  status: string | null;
+  confidence: number | null;
+  reasoning: string | null;
+  epd: { id: number; name: string; manufacturer: string | null; url: string | null; code: string | null; flags: string[]; validUntil: string | null; source: string; declared: string; confirmed: boolean; page: number | null } | null;
+  conversion: string | null;
+  factor: number | null;
+  a1a3: number | null;
+  provenance: ProvenanceInfo | null;
+  included: boolean;
+  exclusionReason: string | null;
+  declaredStages: string[];
+};
+
+type SearchItem = { source: 'quarry' | 'cache'; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[] };
+
+/** What each data-quality flag means, shown on hover. */
+const FLAG_HELP: Record<string, string> = {
+  expired: 'The EPD is past its validity date. Consider a newer one.',
+  validity_unknown: 'The EPD does not state how long it is valid.',
+  registry_document_disagree: 'The database and the PDF document give different values; the document value is used.',
+  registry_values_only: 'Values come from the database entry, not checked against the PDF.',
+  density_implausible: 'The EPD states an unrealistic density, so it was not used for unit conversion.',
+  scenario_choice: 'The EPD gives several end-of-life scenarios; the most conservative one was used.',
+  a1a3_summed: 'The EPD lists A1, A2 and A3 separately; they were added up.',
+  link_average: 'An industry-average EPD, not a specific manufacturer\'s product.',
+  link_reference_product: 'The EPD is for a similar reference product.',
+  link_unconfirmed: 'The link between product and document is not confirmed by the database.',
+  pdf_extracted: 'Values were read from an uploaded PDF and confirmed by a person.',
+  no_a1a3: 'The EPD has no product-stage (A1–A3) value.',
+  gwp_implausible: 'The value looks unrealistic for this kind of material; please check it.',
+};
+
+const FLAG_LABEL: Record<string, string> = {
+  expired: 'expired',
+  validity_unknown: 'validity unknown',
+  registry_document_disagree: 'registry ≠ document',
+  registry_values_only: 'registry values',
+  density_implausible: 'density ignored',
+  scenario_choice: 'scenario chosen',
+  a1a3_summed: 'A1-A3 summed',
+  link_average: 'average EPD',
+  link_reference_product: 'reference product',
+  link_unconfirmed: 'link unconfirmed',
+  pdf_extracted: 'from PDF',
+  no_a1a3: 'no A1-A3',
+  gwp_implausible: 'implausible GWP',
+};
+
+export function MaterialsTable({ rows }: { rows: MaterialRow[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<{ id: number; mode: 'search' | 'pdf' } | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'excluded' | 'review'>('all');
+
+  async function act(lineItemId: number, body: object) {
+    setBusy(lineItemId);
+    setError(null);
+    const res = await fetch(`/api/line-items/${lineItemId}/match`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    setBusy(null);
+    if (!res.ok) return setError(out.error ?? 'Failed');
+    setOpen(null);
+    router.refresh();
+  }
+
+  const shown = rows.filter((r) => (filter === 'all' ? true : filter === 'excluded' ? !r.included : r.status === 'needs_review'));
+
+  return (
+    <section className="space-y-3">
+      <p className="text-xs text-gray-500">
+        Lines marked <i>auto-matched</i> or <i>confirmed</i> are counted in the total. Rows with an amber background are not counted yet: <b>Confirm</b> the suggested EPD if it fits the material, or use{' '}
+        <b>Change EPD</b> to pick another one. Hover a status, flag or kg value for details.
+      </p>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {(['all', 'excluded', 'review'] as const).map((f) => (
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 ${filter === f ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'}`}>
+            {f === 'all' ? `All (${rows.length})` : f === 'excluded' ? `Excluded (${rows.filter((r) => !r.included).length})` : `Needs review (${rows.filter((r) => r.status === 'needs_review').length})`}
+          </button>
+        ))}
+        {error && <span className="text-red-600">{error}</span>}
+      </div>
+      <div className="overflow-x-auto rounded-xl border bg-white">
+        <table className="min-w-full divide-y">
+          <thead className="bg-gray-50">
+            <tr><Th>Row</Th><Th><Term k="lineItem" /></Th><Th className="text-right">Qty</Th><Th>Match</Th><Th><Term k="epd" /></Th><Th><Term k="conversion" /></Th><Th className="text-right"><Term k="a1a3" align="right" /> kg CO₂e</Th><Th>Actions</Th></tr>
+          </thead>
+          <tbody className="divide-y">
+            {shown.map((r) => (
+              <FragmentRow key={r.lineItemId} r={r} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function FragmentRow({ r, busy, open, setOpen, act }: { r: MaterialRow; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void> }) {
+  return (
+    <>
+      <tr className={r.included ? '' : 'bg-amber-50/40'}>
+        <Td className="tabular-nums text-gray-500">{r.rowIndex}<div className="text-[10px]">{r.code}</div></Td>
+        <Td><div className="font-medium">{r.material}</div><div className="max-w-xs text-xs text-gray-500">{r.description}</div></Td>
+        <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}</Td>
+        <Td>
+          <StatusChip status={r.status} />
+          {r.confidence !== null && r.status !== 'confirmed' && <div className="mt-0.5 text-xs text-gray-500" title="How sure the AI is that this EPD fits. Below 70 % it needs review.">{(r.confidence * 100).toFixed(0)}% sure</div>}
+        </Td>
+        <Td className="max-w-xs text-xs">
+          {r.epd ? (
+            <>
+              {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.epd.name}</a> : <span className="font-medium">{r.epd.name}</span>}
+              <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
+              <div className="mt-0.5 flex flex-wrap gap-1">
+                {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={f === 'expired' || f === 'no_a1a3' ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
+                {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
+              </div>
+              {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
+            </>
+          ) : (
+            <span className="text-gray-400">{r.reasoning ?? '–'}</span>
+          )}
+        </Td>
+        <Td className="max-w-[220px] text-xs text-gray-600">{r.conversion ?? '–'}</Td>
+        <Td className="text-right">
+          {r.included && r.provenance && r.a1a3 !== null ? <Provenance value={r.a1a3} info={r.provenance} /> : <span className="text-xs text-amber-700">{r.exclusionReason}</span>}
+        </Td>
+        <Td className="whitespace-nowrap">
+          <div className="flex flex-col gap-1">
+            {r.epd && r.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })}>Confirm</Button>}
+            {r.status !== 'rejected' && r.epd && <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(r.lineItemId, { action: 'reject' })}>Reject</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'search' ? null : 'search')}>Change EPD</Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'pdf' ? null : 'pdf')}>Upload EPD PDF</Button>
+          </div>
+        </Td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={8} className="bg-gray-50 px-4 py-3">
+            {open === 'search' ? <EpdSearch onPick={(item) => act(r.lineItemId, item.source === 'quarry' ? { action: 'choose_quarry', quarryProductId: Number(item.id) } : { action: 'choose_epd', epdId: item.epdId })} initial={r.material} /> : <PdfUpload lineItemId={r.lineItemId} onConfirm={(epdId) => act(r.lineItemId, { action: 'choose_epd', epdId })} />}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; initial: string }) {
+  const [q, setQ] = useState(initial);
+  const [items, setItems] = useState<SearchItem[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function search(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/quarry/search?q=${encodeURIComponent(q)}`);
+    const body = await res.json();
+    setBusy(false);
+    if (!res.ok) return setError(body.error);
+    setItems(body.items);
+    setOffline(body.offline);
+  }
+  return (
+    <div className="space-y-2">
+      <form onSubmit={search} className="flex gap-2">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the EPD database (any language), e.g. Transportbeton C25/30" aria-label="Search EPDs" />
+        <Button type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</Button>
+      </form>
+      {offline && <p className="text-xs text-amber-700">Quarry offline, using cached data.</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {items && items.length === 0 && <p className="text-xs text-gray-500">No EPDs with GWP data found.</p>}
+      <ul className="divide-y rounded border bg-white">
+        {items?.map((it) => (
+          <li key={`${it.source}-${it.id}`} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+            <div>
+              <div className="font-medium">{it.name}</div>
+              <div className="text-gray-500">{it.manufacturer} · per {it.declared_unit} · A1–A3 {fmtNum(it.a1a3_gwp)} · stages {it.stages.join(' ')}{it.valid_until ? ` · valid until ${it.valid_until}` : ''}</div>
+              <div className="flex gap-1">{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
+            </div>
+            <Button size="sm" onClick={() => onPick(it)}>Use</Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+type Extracted = { product_name: string; manufacturer: string | null; declared_unit: string; declared_unit_amount: number; density_kg_m3: number | null; valid_until: string | null; document_code: string | null; stages: { stage: string; gwp_total: number; page: number | null }[] };
+
+function PdfUpload({ lineItemId, onConfirm }: { lineItemId: number; onConfirm: (epdId: number) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ epdId: number; extracted: Extracted } | null>(null);
+  async function upload(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const fd = new FormData(e.currentTarget);
+    fd.set('lineItemId', String(lineItemId));
+    const res = await fetch('/api/epds/upload-pdf', { method: 'POST', body: fd });
+    const body = await res.json();
+    setBusy(false);
+    if (!res.ok) return setError(body.error);
+    setResult(body);
+  }
+  if (result) {
+    const x = result.extracted;
+    return (
+      <div className="space-y-2 text-xs">
+        <p className="font-medium">Check the extracted values before using them:</p>
+        <p>{x.product_name} · {x.manufacturer} · {x.document_code} · per {x.declared_unit_amount} {x.declared_unit}{x.density_kg_m3 ? ` · ${x.density_kg_m3} kg/m³` : ''} · valid until {x.valid_until ?? 'unknown'}</p>
+        <table className="rounded border bg-white"><tbody>{x.stages.map((s) => <tr key={s.stage}><td className="px-2">{s.stage}</td><td className="px-2 text-right tabular-nums">{s.gwp_total}</td><td className="px-2 text-gray-500">p. {s.page ?? '?'}</td></tr>)}</tbody></table>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => onConfirm(result.epdId)}>Values are correct, use this EPD</Button>
+          <Button size="sm" variant="ghost" onClick={() => setResult(null)}>Discard</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={upload} className="flex items-center gap-2 text-xs">
+      <Input type="file" name="file" accept="application/pdf" required className="max-w-sm" />
+      <Button type="submit" size="sm" disabled={busy}>{busy ? 'Reading PDF…' : 'Extract EPD'}</Button>
+      {error && <span className="text-red-600">{error}</span>}
+      <span className="text-gray-500">Have the manufacturer&apos;s EPD as a PDF? The AI reads it; nothing is used until you confirm the values.</span>
+    </form>
+  );
+}

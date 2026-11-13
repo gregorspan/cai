@@ -1,256 +1,87 @@
 # CarbonArchitect AI (team CAI)
 
-![CarbonArchitect AI](docs/images/hero.png)
+Upload a building variant (bill of quantities + IFC model) and get embodied carbon (GWP, kg CO₂e) per line item, element type, life-cycle stage, total and per m². Every material is matched to a real EPD from [Quarry](data/HACKATHON.md) or an uploaded EPD PDF. Variants can be compared, an optimizer proposes lower-carbon swaps, and every result comes with a **carbon receipt** that anyone can verify at `/verify`.
 
-Embodied-carbon calculator for building variants. Upload a bill of quantities (xlsx) and an IFC model. The app matches every material to a real EPD, calculates GWP per life-cycle stage, compares variants (concrete vs brick vs timber), proposes lower-carbon material swaps and issues a signed **carbon receipt** that anyone can re-check on a public verifier page.
+**Core rule:** the LLM (Google Gemini) only searches for and matches data. All arithmetic and unit conversion is plain, unit-tested TypeScript (`lib/calc`), so the same input always gives the same number.
 
-Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), which provides auth, teams, Stripe billing and the dashboard layout.
-
-> **Core rule:** the LLM (Claude) only searches for and matches data. All arithmetic and unit conversion is plain, unit-tested TypeScript (`lib/calc/`), so the same input always gives the same number.
-
-## What it does
-
-| Feature | What you get | Code |
-|---|---|---|
-| **Calculation** | kg CO₂e per line item, element type, material and life-cycle stage; total and per m² GFA; top-10 hotspots; excluded lines with reasons | `lib/calc/engine.ts`, `lib/calc/units.ts`, `lib/variants/calc.ts` |
-| **EPD forensics** | Every material matched to a real EPD (Quarry MCP or an uploaded EPD PDF): declared unit, stage values, source link, page, validity, match confidence, data-quality flag | `lib/match/`, `lib/quarry/`, `lib/epd/` |
-| **Comparison** | Variants of one project side by side, by stage group | `app/api/projects/[id]` |
-| **Optimizer** | "Cut X % CO₂e": material swaps from Quarry, ranked by kg saved, with cost delta when prices are set | `lib/optimize/` |
-| **Receipt + verifier** | Canonical-JSON receipt (SHA-256 + HMAC); every kg traces back to line item → IFC element → quantity → conversion → EPD → stage value. The public verifier re-checks it and lists issues | `lib/receipt/` |
-
-### Calculation rules
-
-```
-kg_co2e(stage) = quantity_in_declared_unit × gwp_total(stage) / declared_unit_amount
-```
-
-- Unit conversion: same unit → 1; m3 → kg × density; m3 → t × density / 1000; m2 → m3 × thickness; m2 → kg × thickness × density; kg ↔ t. Anything else, or a missing density or thickness, gives no result. The line becomes `needs_review` with a note saying what is missing.
-- Stage groups: **A1–A3** product, **A4–A5** construction, **B1–B7** use, **C1–C4** end of life. **D** is always shown separately and never added to the total.
-- A stage the EPD does not declare is "not declared", not zero.
-- Full precision is stored; numbers are only rounded in the UI. `CALC_VERSION = "1.0.0"`.
-
-### Match status
-
-Claude generates 1–3 search queries (German + English, because ÖKOBAUDAT is German), Quarry returns up to 15 candidates, and Claude picks one with a forced tool call. The result is validated with zod.
-
-| Confidence | Status |
-|---|---|
-| ≥ 0.7 | `auto` |
-| 0.4–0.7 | `needs_review` |
-| < 0.4 or no candidate | `no_match` (excluded from totals, listed visibly) |
-
-The user can confirm, reject or pick another EPD on every line. Each change triggers a recalculation. Identical material texts are matched once (`match_cache`).
-
-## Tech stack
-
-Next.js 15 (App Router) · React 19 · TypeScript · PostgreSQL + Drizzle ORM · Stripe · Tailwind 4 + shadcn/ui · Recharts · Anthropic SDK (Claude) · MCP SDK (Quarry) · SheetJS (`xlsx`) · `web-ifc` · zod · vitest · pnpm.
-
-Details: [`docs/STACK.md`](docs/STACK.md).
-
-## Repository layout
-
-```
-app/api/
-  projects/                 projects CRUD, variant upload (xlsx + ifc)
-  variants/[id]/            variant detail, match-batch, optimize, apply-swaps, receipt
-  line-items/[id]/match     confirm / reject / change EPD
-  epds/upload-pdf           EPD PDF → Claude extraction
-  quarry/search             EPD search box (Quarry proxy)
-  prices                    material prices (optimizer cost delta)
-  receipts/[id]/            receipt JSON, verification checkout, PDF report
-  verify                    public receipt verifier (no login)
-  stripe/webhook            starter webhook + Verification payment
-lib/
-  calc/       pure calculation engine + unit conversion
-  import/     BOQ parser (xlsx), IFC parser (web-ifc), Claude column-mapping fallback
-  quarry/     MCP client (20 s timeout, 2 retries, SSE fallback) + response normalizer
-  match/      per-line AI matching + batched runner
-  epd/        EPD storage, PDF extraction
-  optimize/   swap search + greedy selection
-  receipt/    canonical JSON, HMAC, receipt builder, verifier, PDF report
-  entitlements.ts   Free vs Studio limits (single source of truth)
-  env.ts            environment validation
-data/
-  hackathon/        input files: 3 IFC models + 3 bills of quantities
-  fixtures/quarry/  real Quarry responses used by the tests
-docs/
-  STACK.md, INPUT_FORMATS.md, QUARRY_TOOLS.md
-tests/              vitest unit tests + golden snapshot
-scripts/            stripe-setup.ts, inspect-boq.ts, quarry-probe.mts
-```
-
-## Input files
-
-The demo uses the hackathon building **Stavba M** in three variants: `A_beton` (concrete), `B_opeka` (brick) and `C_les` (timber), stored in `data/hackathon/`.
-
-- **Bills of quantities** (`popis_Stavba_M_*.xlsx`): sheet `Elementi`, one row per element layer, with columns `GlobalId | IfcClass | Oznaka | Ime | Etaza | Sloj | Material | Kategorija | Debelina_m | Povrsina_m2 | Prostornina_m3 | Gostota_kg_m3 | Masa_kg`. Quantity = volume (m3), otherwise area (m2), otherwise mass (kg). Unknown layouts fall back to a Claude column mapping.
-- **IFC models** (`Stavba_M_*.ifc`): IFC4, with base quantities for every element. Elements are linked to line items by the exact **GlobalId**; material-name similarity is only the fallback. If IFC parsing fails, the variant still works from the bill of quantities alone.
-- **GFA is not in the files.** Per-m² values appear once a user enters `gfa_m2` on the project.
-
-Full analysis: [`docs/INPUT_FORMATS.md`](docs/INPUT_FORMATS.md).
+Built on the Next.js SaaS starter (auth, teams, Stripe billing, Drizzle/Postgres). See [`docs/STACK.md`](docs/STACK.md), [`docs/INPUT_FORMATS.md`](docs/INPUT_FORMATS.md), [`docs/QUARRY_TOOLS.md`](docs/QUARRY_TOOLS.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Setup
 
-### Prerequisites
-
-- Node.js 20+ and pnpm 10
-- PostgreSQL (local or Docker; `pnpm db:setup` can start one for you)
-- [Stripe CLI](https://docs.stripe.com/stripe-cli), logged in with `stripe login`
-- An Anthropic API key and access to a Quarry MCP server
-
-### 1. Install and create `.env`
-
 ```bash
 pnpm install
-pnpm db:setup          # interactive: creates .env with Postgres, Stripe and auth values
+cp .env.example .env            # then fill it in (see below)
+docker run -d --name cai-postgres -e POSTGRES_USER=cai -e POSTGRES_PASSWORD=cai -e POSTGRES_DB=cai -p 54330:5432 postgres:16
+pnpm db:migrate
+pnpm seed:demo                  # demo user, project "Stavba M", 3 variants, EPD matching
+pnpm dev                        # http://localhost:3000
 ```
 
-Then add the CarbonArchitect variables to `.env`:
+Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `POSTGRES_URL` | yes | Postgres connection string |
-| `AUTH_SECRET` | yes | JWT session secret (`openssl rand -base64 32`) |
-| `BASE_URL` | yes | e.g. `http://localhost:3000` |
-| `STRIPE_SECRET_KEY` | yes | test-mode key, `sk_test_…` |
-| `STRIPE_WEBHOOK_SECRET` | yes | `whsec_…` printed by `stripe listen` |
-| `ANTHROPIC_API_KEY` | yes | Claude: matching, column mapping, PDF extraction, optimizer queries |
-| `ANTHROPIC_MODEL` | no | defaults to `claude-sonnet-5-5` |
-| `QUARRY_MCP_URL` | yes | Quarry MCP endpoint (hackathon: `https://quarry.ex.priot.si/mcp`) |
-| `QUARRY_MCP_TOKEN` | no | Bearer token, if your Quarry server needs one |
-| `RECEIPT_HMAC_SECRET` | yes | ≥ 32 characters; signs receipts (`openssl rand -hex 32`) |
-| `STRIPE_PRICE_STUDIO_MONTHLY` | yes | Studio subscription price id, `price_…` |
-| `STRIPE_PRICE_VERIFICATION` | yes | one-time Verification price id, `price_…` |
+## Environment variables
 
-All variables are validated at server startup (`lib/env.ts`, called from `instrumentation.ts`). A missing or invalid value stops the server with a list of what is wrong. For local debugging you can set `SKIP_ENV_VALIDATION=1`; features that need a missing variable then fail when they are used.
-
-### 2. Create the Stripe prices (test mode)
-
-```bash
-npx tsx scripts/stripe-setup.ts
-```
-
-The script is idempotent (it uses price lookup keys) and only runs with an `sk_test_` key. It creates **Studio** (€49 / month, 14-day trial) and **Receipt verification** (€19 one-time), and prints the two `STRIPE_PRICE_*` lines to paste into `.env`.
-
-### 3. Database
-
-```bash
-pnpm db:migrate        # starter tables + CarbonArchitect tables (migration 0001_carbon_architect)
-pnpm db:seed           # starter user test@test.com / admin123 and team
-```
-
-### 4. Run
-
-```bash
-pnpm dev
-```
-
-Open http://localhost:3000 and sign in as `test@test.com` / `admin123`.
-
-### 5. Stripe webhooks (local)
-
-In a second terminal:
-
-```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhook
-```
-
-Copy the printed `whsec_…` into `STRIPE_WEBHOOK_SECRET` and restart `pnpm dev`. The webhook handles:
-
-- `customer.subscription.updated` / `.deleted` → the team's plan (Free / Studio)
-- `checkout.session.completed` with `metadata.receipt_id` → `receipts.verify_paid = true`
-
-Test card: `4242 4242 4242 4242`, any future expiry date, any CVC.
-
-## Quarry MCP connection
-
-Quarry is a read-only MCP server with construction products and EPDs (ÖKOBAUDAT and others). The client in `lib/quarry/client.ts`:
-
-- connects over **Streamable HTTP** and falls back to **SSE** if the server only supports SSE
-- sends `Authorization: Bearer $QUARRY_MCP_TOKEN` when the token is set
-- keeps one connection per server process, with a 20 s timeout per call and 2 retries
-- wraps `search_products`, `get_product`, `search_documents` and `list_reference`
-
-Check the connection and list the tools:
-
-```bash
-QUARRY_MCP_URL=... QUARRY_MCP_TOKEN=... npx tsx scripts/quarry-probe.mts tools
-```
-
-All tools and their input schemas: [`docs/QUARRY_TOOLS.md`](docs/QUARRY_TOOLS.md). Real responses used by the normalizer tests: `data/fixtures/quarry/`.
-
-**Offline behaviour:** if Quarry is unreachable, the app uses the EPDs already cached in the `epds` table and shows a "Quarry offline, using cached data" banner. GWP values are never invented. A line without an EPD stays `no_match`, is excluded from totals and is listed visibly.
-
-## Plans (Stripe test mode)
-
-| Plan | Limits |
+| Variable | Purpose |
 |---|---|
-| **Free** | 1 project, 3 variants, A1–A3 only, no optimizer, receipt marked "unsigned – free plan" (no HMAC) |
-| **Studio** | unlimited projects, all stages, optimizer, signed receipts |
-| **Verification** (one-time) | unlocks the downloadable PDF report for one receipt. The on-screen report is always free |
+| `POSTGRES_URL` | Postgres connection string |
+| `AUTH_SECRET` | session JWT secret (`openssl rand -hex 32`) |
+| `BASE_URL` | public URL, used in Stripe redirects |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe **test mode** keys |
+| `STRIPE_PRICE_STUDIO_MONTHLY`, `STRIPE_PRICE_VERIFICATION` | printed by `pnpm stripe:setup` |
+| `GEMINI_API_KEY` | Google Gemini: matching, PDF extraction, optimizer |
+| `GEMINI_MODEL` | optional, default `gemini-3.8-flash` |
+| `QUARRY_MCP_URL`, `QUARRY_MCP_TOKEN` | Quarry MCP endpoint and bearer token |
+| `RECEIPT_HMAC_SECRET` | ≥ 32 chars, signs receipts (`openssl rand -hex 48`) |
 
-Limits live in one place, `getEntitlements(teamId)` in `lib/entitlements.ts`. API routes enforce them (HTTP 402), and the UI uses the same function to show locked states with an upgrade button.
+All are validated at server start (`instrumentation.ts` → `lib/env.ts`) and the server refuses to start with a list of what is missing. For local work without some keys: `SKIP_ENV_VALIDATION=1 pnpm dev` (features that need a missing key fail with a clear message).
 
-## Receipt and verifier
+## Quarry connection
 
-`POST /api/variants/:id/receipt` builds a `carbonproof.receipt/1` payload. The payload is serialized as canonical JSON (keys sorted recursively, no whitespace) and stored with:
+The app is an MCP client (`lib/quarry/client.ts`): Streamable HTTP with SSE fallback, 20 s per call, 2 retries, `get_product` cached in-process for an hour. Set `QUARRY_MCP_URL=https://quarry.ex.priot.si/mcp` and `QUARRY_MCP_TOKEN` to the hackathon key from `data/HACKATHON.md`. Tool names and schemas are in `docs/QUARRY_TOOLS.md`; `npx tsx scripts/quarry-probe.mts tools` lists them live.
 
-- `sha256` of the canonical JSON
-- `hmac = HMAC-SHA256(RECEIPT_HMAC_SECRET, canonical)` (Studio only)
+If Quarry is unreachable, matching and EPD search use EPDs already stored in the DB and the UI shows "Quarry offline, using cached data". GWP values are never invented: a line without an EPD stays `no_match`, is excluded from totals and is listed with the reason.
 
-The public verifier (`/verify`, `POST /api/verify`) accepts a receipt JSON file and, optionally, the original bill of quantities. It reports pass or fail, with a reason, for each check:
-
-1. The HMAC matches (issued by us, unchanged).
-2. Every line's `kg_co2e` recomputes exactly from quantity × factor × stage value.
-3. Totals equal the sum of the lines; D is not in the total.
-4. EPD stage values still match the `epds` cache (and Quarry live, if reachable); expired `valid_until` is flagged.
-5. Stage coverage: lines missing A1–A3 are flagged; undeclared A4–C4 stages are reported.
-6. If a bill of quantities is uploaded, quantities match row by row.
-
-Result: **Verified** or **Issues found (n)**.
-
-## Tests
+## Demo seed
 
 ```bash
-npx vitest run         # all tests
-npx tsc --noEmit       # typecheck
+pnpm seed:demo                  # idempotent; re-run to resume matching
+pnpm seed:demo --gfa 320        # set gross floor area (not in the hackathon files)
+pnpm seed:demo --studio         # local demo only: put the demo team on Studio without Stripe
 ```
 
-| Test file | Covers |
-|---|---|
-| `tests/units.test.ts` | every unit conversion, missing density / thickness |
-| `tests/engine.test.ts` | stage calculation, D excluded from total, undeclared stages, rounding |
-| `tests/boq.test.ts` | BOQ parser on all 3 real files (rows > 0, no NaN, units normalized) |
-| `tests/quarry-normalize.test.ts` | Quarry normalizer on the real fixtures |
-| `tests/receipt.test.ts` | canonical JSON, SHA-256/HMAC, verifier tamper test (one changed EPD value + one deleted stage → both reported) |
-| `tests/optimize.test.ts` | greedy swap selection |
-| `tests/golden.test.ts` | golden snapshot of one real variant's totals |
+Creates `demo@carbonarchitect.local` / `demo1234`, team "CarbonArchitect Demo", project "Stavba M" with variants A – beton, B – opeka, C – les from `data/hackathon/`, and matches every material once against live Quarry (needs `GEMINI_API_KEY`). All fetched EPDs are stored in Postgres, so the demo works offline afterwards. Exit code 3 means the variants were imported but matching was skipped because the key is missing.
+
+## Stripe (test mode only)
+
+```bash
+pnpm stripe:setup               # creates/finds the Studio (monthly) and Verification (one-time) prices → paste into .env
+stripe login
+stripe listen --forward-to localhost:3000/api/stripe/webhook   # prints whsec_… → STRIPE_WEBHOOK_SECRET
+```
+
+- **Free:** 1 project, 3 variants, A1–A3 only, no optimizer, receipts marked "unsigned – free plan".
+- **Studio** (`STRIPE_PRICE_STUDIO_MONTHLY`): unlimited projects, all stages, optimizer, signed receipts. `/pricing` → starter checkout.
+- **Verification** (`STRIPE_PRICE_VERIFICATION`): one-time Checkout (`mode: payment`, `metadata.receipt_id`) from `/verify`; the webhook sets `receipts.verify_paid = true` on `checkout.session.completed`, which unlocks the PDF report. Test card `4242 4242 4242 4242`.
+
+Limits are enforced in one place, `getEntitlements(teamId)` (`lib/entitlements.ts`), and used by both API routes and UI.
 
 ## Demo script (5 steps)
 
-1. **Upload:** create project "Stavba M" (building type, GFA), add variant `A_beton` with `popis_Stavba_M_A_beton.xlsx` + `Stavba_M_A_beton.ifc`. Matching runs in batches of 5 with a progress bar.
-2. **Results:** open the variant. Overview shows the total, kg CO₂e/m², the stage-group chart and the top-10 hotspots. Materials shows each line's EPD, confidence and conversion; hover a number to see quantity × factor × value ← EPD, stage, source and page.
-3. **Compare:** add `B_opeka` and `C_les`. The project page compares concrete vs brick vs timber by stage group, with total, per m², hotspot count and coverage %.
-4. **Optimize:** on the concrete variant, set the target (e.g. 20 %), review the proposed swaps and kg saved, then click "Create optimized variant".
-5. **Verify:** generate and download the receipt and open `/verify`. The unchanged receipt shows **Verified**. Edit one EPD value and delete one stage in the JSON, upload it again: **Issues found (2)**.
+1. **Upload:** sign in as the demo user → Projects → "Stavba M" (or create a project and upload `data/hackathon/popis_Stavba_M_A_beton.xlsx` + `Stavba_M_A_beton.ifc` under *Add variant*). The progress bar matches 5 materials per request until the variant is `ready`.
+2. **Results:** open *A – beton* → *Overview* (totals, per m², stage chart, top 10 hotspots, excluded lines). Hover any kg value to see `quantity × factor × value ← EPD, stage, source, page`. *Materials* shows each match with EPD link, validity, quality flags and confidence; confirm, reject, change EPD (Quarry search) or upload an EPD PDF. *IFC elements* shows GlobalId → linked line.
+3. **Compare:** back on the project page, concrete vs brick vs timber side by side by stage group, with total, per m², hotspot count and coverage.
+4. **Optimize:** *Optimize* tab → slide to 20 % → *Find swaps* → tick swaps → *Create optimized variant* ("A – beton – optimized"). Add prices under *Prices* to see cost deltas.
+5. **Verify a tampered receipt:** *Receipt* → *Generate* → *Download JSON*. On `/verify` upload it → **Verified**. Edit one `gwp_per_declared_unit` and delete one entry from a line's `stages`, upload again → **Issues found**: the changed EPD value and the missing stage are both listed (plus the broken HMAC, recomputation and totals).
 
-## Implementation status
+## Layout
 
-The backend is in place: schema and migration, import, Quarry client, matching, calculation engine, optimizer, receipts, verifier, entitlements, Stripe Verification webhook and tests. Still open against the build spec:
-
-- [ ] UI pages: `/projects`, `/projects/:id`, `/projects/:id/variants/:vid` (tabs), `/verify`, `/settings/prices`
-- [ ] `scripts/seed-demo.ts` (idempotent demo seed for "Stavba M" with all three variants and cached EPDs)
-- [ ] `package.json` scripts: `test`, `typecheck`, `lint`, `stripe:setup`, `seed:demo`
-- [ ] New variables in `.env.example`
-- [ ] `web-ifc` in `serverExternalPackages` in `next.config.ts`
-- [ ] `docs/DECISIONS.md`
-
-Until these are done, use the `npx` commands shown above.
-
-## Out of scope (later)
-
-3D IFC heatmap viewer, B-stage scenarios, national limit-value checks, supplier price feeds, multi-language UI.
-
-## License
-
-MIT, see [LICENSE](LICENSE) (inherited from the Next.js SaaS Starter).
+| Path | What |
+|---|---|
+| `lib/calc/` | `units.ts` (conversion), `engine.ts` (pure calculation, `CALC_VERSION`) |
+| `lib/import/` | `boq.ts` (SheetJS), `ifc.ts` (web-ifc), `llmMapper.ts` (unknown layouts) |
+| `lib/quarry/` | MCP client, `normalize.ts` (Quarry product → EPD + stage values) |
+| `lib/match/` | Gemini matching (`make_queries`, `choose_epd`), batch runner |
+| `lib/optimize/` | greedy swap selection (pure) + Quarry/Gemini alternative search |
+| `lib/receipt/` | canonical JSON + HMAC, receipt builder, verifier, PDF report |
+| `app/(dashboard)/projects` | projects, variant tabs; `/verify`, `/settings/prices`, `/pricing` |
+| `tests/` | units, engine, golden variant, BOQ parser (3 real files), Quarry normalizer (real fixtures), receipt + tamper |
