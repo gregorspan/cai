@@ -1,0 +1,67 @@
+{
+  "flowInformation": {
+    "dataSetInformation": {
+      "UUID": "abdc4de7-3688-43e9-ed98-08dc3cdd4cc0",
+      "name": {
+        "baseName": [
+          {
+            "value": "Ready-mixed concrete C28/25 CEM I",
+            "lang": "en"
+          }
+        ]
+      },
+      "other": {
+        "anies": [
+          {
+            "Material": [
+              {
+                "BulkDetails": {
+                  "Name": {
+                    "value": "Material"
+                  }
+                }
+              }
+            ],
+            "Metadata": {}
+          }
+        ]
+      }
+    },
+    "quantitativeReference": {
+      "referenceToReferenceFlowProperty": 0
+    }
+  },
+  "modellingAndValidation": {
+    "LCIMethod": {
+      "typeOfDataSet": "Product flow"
+    }
+  },
+  "administrativeInformation": {
+    "dataEntryBy": {
+      "timeStamp": 1711551469770
+    },
+    "publicationAndOwnership": {
+      "dataSetVersion": "00.01.000"
+    }
+  },
+  "flowProperties": {
+    "flowProperty": [
+      {
+        "referenceToFlowPropertyDataSet": {
+          "shortDescription": [
+            {
+              "value": "Ready-mixed concrete C28/25 CEM I",
+              "lang": "en"
+            }
+          ],
+          "type": "flow property data set",
+          "refObjectId": "93a60a56-a3c8-22da-a746-0800200c9a66",
+          "uri": "../flowproperties/93a60a56-a3c8-22da-a746-0800200c9a66.xml"
+        },
+        "meanValue": 1,
+        "dataSetInternalID": 0
+      }
+    ]
+  },
+  "version": "1.0"
+}

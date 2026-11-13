@@ -6,12 +6,15 @@ import { callTool, type ToolSpec } from '@/lib/ai/llm';
 import { getProduct, QuarryUnavailableError, searchProducts } from '@/lib/quarry/client';
 import { normalizeQuarryProduct, summarizeCandidate } from '@/lib/quarry/normalize';
 import { cacheCandidateSummary, searchCachedEpds, upsertEpd } from '@/lib/epd/store';
+import { fetchSoda4lcaEpd, searchProcesses, Soda4lcaUnavailableError, soda4lcaConfigured } from '@/lib/epd/soda4lca';
+import { summarizeSoda4lcaCandidate } from '@/lib/epd/soda4lca-normalize';
 import { normalizeText } from '@/lib/text/similarity';
 import { resolveVersionId } from '@/lib/variants/calc';
 
 /**
  * EPD matching. The LLM only proposes search queries and picks among real candidates;
- * every number comes from Quarry (or the EPD cache) and all arithmetic is in lib/calc.
+ * every number comes from Quarry, soda4LCA or the EPD cache, and all arithmetic is in lib/calc.
+ * Source order: Quarry → soda4LCA (if SODA4LCA_BASE_URL is set) → local EPD cache.
  */
 
 export const MAX_CANDIDATES = 15;
@@ -34,7 +37,7 @@ export function statusForConfidence(confidence: number, hasEpd: boolean): MatchS
 const makeQueriesTool: ToolSpec<{ queries: string[] }> = {
   name: 'make_queries',
   description:
-    'Return 1-3 short search queries for a construction-product database (Quarry) that aggregates EPDs from ÖKOBAUDAT (German), Kiwa, EPD Italy, AENOR, ITB, EPD Ireland, RTS and ZAG (Slovenia).',
+    'Return 1-3 short search queries for a construction-product database (Quarry, or a soda4LCA node such as ÖKOBAUDAT) that aggregates EPDs from ÖKOBAUDAT (German), Kiwa, EPD Italy, AENOR, ITB, EPD Ireland, RTS and ZAG (Slovenia).',
   inputSchema: {
     type: 'object',
     properties: {
@@ -109,6 +112,8 @@ export type MaterialMatch = {
   status: MatchStatus;
   fromCache: boolean;
   offline: boolean;
+  /** Where the candidates came from; null when the match came from match_cache. */
+  epdSource: 'quarry' | 'soda4lca' | 'cache' | null;
 };
 
 type Candidate = { id: string } & Record<string, unknown>;
@@ -159,6 +164,31 @@ export async function quarryCandidates(queries: string[], limit = MAX_CANDIDATES
     .filter((c) => c.summary.stages.length > 0 && !c.summary.quality_flags.includes('gwp_implausible'));
 }
 
+/**
+ * soda4LCA fallback: searches process datasets by name for each query, fetches and
+ * normalizes them, and returns up to `limit` candidates with GWP data.
+ */
+export async function soda4lcaCandidates(queries: string[], limit = MAX_CANDIDATES) {
+  const seen = new Map<string, { uuid: string; version: string | null; geo: string | null }>();
+  for (const q of queries) {
+    for (const item of await searchProcesses(q, 10)) {
+      if (!seen.has(item.uuid)) seen.set(item.uuid, { uuid: item.uuid, version: item.version ?? null, geo: item.geo ?? null });
+    }
+  }
+  const found = await mapLimit([...seen.values()].slice(0, limit), 4, async (it) => {
+    try {
+      return await fetchSoda4lcaEpd(it.uuid, it.version);
+    } catch (e) {
+      if (e instanceof Soda4lcaUnavailableError) throw e;
+      return null;
+    }
+  });
+  return found
+    .filter((n): n is NonNullable<typeof n> => n !== null)
+    .map((n) => ({ normalized: n, summary: summarizeSoda4lcaCandidate(n) }))
+    .filter((c) => c.summary.stages.length > 0 && !c.summary.quality_flags.includes('gwp_implausible'));
+}
+
 export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
   const key = normalizeMaterialText(ctx.materialText);
   const [cached] = await db.select().from(matchCache).where(eq(matchCache.normalizedMaterialText, key));
@@ -170,11 +200,13 @@ export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
       status: statusForConfidence(cached.confidence, cached.epdId !== null),
       fromCache: true,
       offline: false,
+      epdSource: null,
     };
   }
 
   const queries = await makeQueries(ctx);
   let offline = false;
+  let epdSource: MaterialMatch['epdSource'] = 'quarry';
   let candidates: { summary: Candidate; resolve: () => Promise<number | null> }[] = [];
   try {
     const found = await quarryCandidates(queries);
@@ -188,6 +220,24 @@ export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
   } catch (e) {
     if (!(e instanceof QuarryUnavailableError)) throw e;
     offline = true;
+  }
+
+  // Quarry offline or without usable candidates → soda4LCA.
+  if (!candidates.length && soda4lcaConfigured()) {
+    try {
+      const found = await soda4lcaCandidates(queries);
+      if (found.length) {
+        epdSource = 'soda4lca';
+        candidates = found.map((c) => ({ summary: c.summary, resolve: () => upsertEpd(c.normalized.epd, c.normalized.stages) }));
+      }
+    } catch (e) {
+      if (!(e instanceof Soda4lcaUnavailableError)) throw e;
+    }
+  }
+
+  // Quarry offline and nothing from soda4LCA → EPDs already in the DB.
+  if (!candidates.length && offline) {
+    epdSource = 'cache';
     const seen = new Set<number>();
     for (const q of [ctx.materialText, ...queries]) {
       for (const epd of await searchCachedEpds(q, ctx.teamId)) {
@@ -234,14 +284,14 @@ export async function matchMaterial(ctx: MatchContext): Promise<MaterialMatch> {
       : choice.reasoning;
   const status = statusForConfidence(confidence, epdId !== null);
 
-  // Offline matches are not cached so they are retried against live Quarry later.
+  // Offline matches (soda4LCA or cache while Quarry is down) are not cached so they are retried against live Quarry later.
   if (!offline) {
     await db
       .insert(matchCache)
       .values({ normalizedMaterialText: key, epdId, confidence, reasoning })
       .onConflictDoUpdate({ target: matchCache.normalizedMaterialText, set: { epdId, confidence, reasoning, createdAt: new Date() } });
   }
-  return { epdId, confidence, reasoning, status, fromCache: false, offline };
+  return { epdId, confidence, reasoning, status, fromCache: false, offline, epdSource };
 }
 
 // ---------------------------------------------------------------------------

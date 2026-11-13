@@ -1,6 +1,6 @@
 import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { epdStageValues, epds, type Epd } from '@/lib/db/schema';
+import { epdStageValues, epds, type Epd, type EpdSource } from '@/lib/db/schema';
 import type { EngineEpd, Stage } from '@/lib/calc/engine';
 import type { NormalizedEpd } from '@/lib/quarry/normalize';
 import { tokens } from '@/lib/text/similarity';
@@ -8,7 +8,7 @@ import { tokens } from '@/lib/text/similarity';
 export type EpdWithStages = Epd & { stages: Partial<Record<Stage, number>>; stagePages: Partial<Record<Stage, number | null>> };
 
 export async function upsertEpd(
-  epd: Omit<NormalizedEpd['epd'], 'source' | 'pdfPage'> & { source: 'quarry' | 'pdf' | 'fallback'; pdfPage: number | null; teamId?: number | null; confirmed?: boolean },
+  epd: Omit<NormalizedEpd['epd'], 'source' | 'pdfPage'> & { source: EpdSource; pdfPage: number | null; teamId?: number | null; confirmed?: boolean },
   stages: Partial<Record<Stage, number>>,
   stagePages: Partial<Record<Stage, number | null>> = {}
 ): Promise<number> {
@@ -68,7 +68,7 @@ export async function findEpd(source: string, externalId: string): Promise<EpdWi
   const [row] = await db
     .select({ id: epds.id })
     .from(epds)
-    .where(and(eq(epds.source, source as 'quarry'), eq(epds.externalId, externalId)));
+    .where(and(eq(epds.source, source as EpdSource), eq(epds.externalId, externalId)));
   if (!row) return null;
   return (await loadEpds([row.id])).get(row.id) ?? null;
 }
@@ -92,7 +92,7 @@ export function toEngineEpd(e: EpdWithStages): EngineEpd {
   };
 }
 
-/** Offline fallback: search EPDs already in the DB (shared Quarry data + this team's PDFs). */
+/** Last fallback: search EPDs already in the DB (shared Quarry/soda4LCA data + this team's PDFs). */
 export async function searchCachedEpds(text: string, teamId: number | null, limit = 15): Promise<EpdWithStages[]> {
   const toks = tokens(text).filter((t) => t.length > 2).slice(0, 6);
   if (!toks.length) return [];
@@ -117,6 +117,7 @@ export async function searchCachedEpds(text: string, teamId: number | null, limi
 export function cacheCandidateSummary(e: EpdWithStages) {
   return {
     id: `cache:${e.id}`,
+    epd_source: e.source,
     name: e.productName,
     manufacturer: e.manufacturer,
     category: e.category,

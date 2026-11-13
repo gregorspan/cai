@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Banner, StatusChip } from '@/components/carbon/ui';
 
 type Pending = { id: number; name: string; status: string; statusMessage: string | null };
-type Progress = { totalLines: number; matchedLines: number; remainingMaterials: number; done: boolean; quarryOffline: boolean; errors: { material: string; error: string }[]; status: string };
+type Progress = { totalLines: number; matchedLines: number; remainingMaterials: number; done: boolean; quarryOffline: boolean; usedSoda4lca?: boolean; errors: { material: string; error: string }[]; status: string };
 
 /** Loops POST /api/variants/:id/match-batch (5 materials per request) until every variant is matched. */
 export function MatchRunner({ variants }: { variants: Pending[] }) {
@@ -15,6 +15,7 @@ export function MatchRunner({ variants }: { variants: Pending[] }) {
   const [error, setError] = useState<Record<number, string>>({});
   const [running, setRunning] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [soda, setSoda] = useState(false);
   const started = useRef(false);
 
   async function run() {
@@ -30,6 +31,7 @@ export function MatchRunner({ variants }: { variants: Pending[] }) {
         }
         setProgress((p) => ({ ...p, [v.id]: body }));
         if (body.quarryOffline) setOffline(true);
+        if (body.usedSoda4lca) setSoda(true);
         if (body.done) break;
         if (body.status === 'error') {
           setError((e) => ({ ...e, [v.id]: body.errors.map((x: { material: string; error: string }) => `${x.material}: ${x.error}`).join('; ') }));
@@ -59,7 +61,8 @@ export function MatchRunner({ variants }: { variants: Pending[] }) {
         </div>
         <Button size="sm" variant="outline" onClick={run} disabled={running}>{running ? 'Matching…' : 'Resume matching'}</Button>
       </div>
-      {offline && <Banner>Quarry offline, using cached data.</Banner>}
+      {offline && <Banner>{soda ? 'Quarry offline, using soda4LCA and cached data.' : 'Quarry offline, using cached data.'}</Banner>}
+      {!offline && soda && <p className="text-xs text-gray-500">Some materials had no Quarry result and were matched against soda4LCA.</p>}
       {variants.map((v) => {
         const p = progress[v.id];
         const pct = p && p.totalLines ? Math.round((p.matchedLines / p.totalLines) * 100) : 0;

@@ -7,12 +7,14 @@ import { HttpError, handle, parseId, requireLineItem, requireTeam } from '@/lib/
 import { getProduct } from '@/lib/quarry/client';
 import { normalizeQuarryProduct } from '@/lib/quarry/normalize';
 import { upsertEpd } from '@/lib/epd/store';
+import { fetchSoda4lcaEpd, parseSoda4lcaExternalId, Soda4lcaUnavailableError } from '@/lib/epd/soda4lca';
 import { recalculateVariant, resolveVersionId } from '@/lib/variants/calc';
 
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm') }),
   z.object({ action: z.literal('reject') }),
   z.object({ action: z.literal('choose_quarry'), quarryProductId: z.number().int().positive() }),
+  z.object({ action: z.literal('choose_soda4lca'), externalId: z.string().regex(/^[0-9a-f-]{36}(:\d+\.\d+\.\d+)?$/i) }),
   z.object({ action: z.literal('choose_epd'), epdId: z.number().int().positive() }),
 ]);
 
@@ -43,6 +45,17 @@ export const POST = handle(async (req: Request, { params }: { params: Promise<{ 
       epdId = await upsertEpd(n.epd, n.stages);
       status = 'confirmed';
       reasoning = 'Chosen by user.';
+      break;
+    }
+    case 'choose_soda4lca': {
+      const { uuid, version } = parseSoda4lcaExternalId(body.externalId);
+      const n = await fetchSoda4lcaEpd(uuid, version).catch((e) => {
+        throw e instanceof Soda4lcaUnavailableError ? new HttpError(503, e.message) : e;
+      });
+      if (!n) throw new HttpError(422, 'This soda4LCA dataset has no GWP data');
+      epdId = await upsertEpd(n.epd, n.stages);
+      status = 'confirmed';
+      reasoning = 'Chosen by user (soda4LCA).';
       break;
     }
     case 'choose_epd': {

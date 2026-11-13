@@ -280,7 +280,7 @@ export const ifcElements = pgTable(
   ]
 );
 
-export const EPD_SOURCES = ['quarry', 'pdf', 'fallback'] as const;
+export const EPD_SOURCES = ['quarry', 'soda4lca', 'pdf', 'fallback'] as const;
 export type EpdSource = (typeof EPD_SOURCES)[number];
 
 export const epds = pgTable(

@@ -33,7 +33,26 @@ export type MaterialRow = {
   declaredStages: string[];
 };
 
-type SearchItem = { source: 'quarry' | 'cache'; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[] };
+type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; quality_flags: string[] };
+
+/** Where an EPD's values come from, shown as a badge wherever EPDs are listed. */
+const SOURCE_LABEL: Record<string, string> = { quarry: 'Quarry', soda4lca: 'soda4LCA', pdf: 'PDF', fallback: 'fallback', cache: 'cache' };
+const SOURCE_HELP: Record<string, string> = {
+  quarry: 'From Quarry, the EPD database used first.',
+  soda4lca: 'From a soda4LCA EPD node (e.g. ÖKOBAUDAT), used when Quarry is offline or has no match.',
+  pdf: 'Read from an uploaded EPD PDF and confirmed by a person.',
+  fallback: 'Fallback value.',
+  cache: 'Stored earlier in this app; used because Quarry is offline.',
+};
+
+function SourceBadge({ source, cached }: { source: string; cached?: boolean }) {
+  return (
+    <Badge tone="blue" title={`${SOURCE_HELP[source] ?? source}${cached ? ' Loaded from the local EPD cache.' : ''}`}>
+      {SOURCE_LABEL[source] ?? source}
+      {cached ? ' · cached' : ''}
+    </Badge>
+  );
+}
 
 /** What each data-quality flag means, shown on hover. */
 const FLAG_HELP: Record<string, string> = {
@@ -50,6 +69,11 @@ const FLAG_HELP: Record<string, string> = {
   pdf_extracted: 'Values were read from an uploaded PDF and confirmed by a person.',
   no_a1a3: 'The EPD has no product-stage (A1–A3) value.',
   gwp_implausible: 'The value looks unrealistic for this kind of material; please check it.',
+  generic_dataset: 'A generic dataset, not a specific manufacturer\'s product.',
+  representative_dataset: 'A representative dataset for a product group.',
+  en15804_a1: 'Older EN 15804+A1 EPD: its single GWP value is used as GWP-total.',
+  declared_unit_unsupported: 'The declared unit could not be read; quantities cannot be converted.',
+  parse_errors: 'Some values in the source could not be read.',
 };
 
 const FLAG_LABEL: Record<string, string> = {
@@ -66,6 +90,11 @@ const FLAG_LABEL: Record<string, string> = {
   pdf_extracted: 'from PDF',
   no_a1a3: 'no A1-A3',
   gwp_implausible: 'implausible GWP',
+  generic_dataset: 'generic dataset',
+  representative_dataset: 'representative',
+  en15804_a1: 'EN 15804+A1',
+  declared_unit_unsupported: 'unit unknown',
+  parse_errors: 'parse errors',
 };
 
 /** `readOnly`: older model versions show their matches without edit actions. */
@@ -136,6 +165,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
               {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.epd.name}</a> : <span className="font-medium">{r.epd.name}</span>}
               <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
               <div className="mt-0.5 flex flex-wrap gap-1">
+                <SourceBadge source={r.epd.source} />
                 {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={f === 'expired' || f === 'no_a1a3' ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
                 {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
               </div>
@@ -161,7 +191,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act }: { r: MaterialRow
       {open && !readOnly && (
         <tr>
           <td colSpan={8} className="bg-gray-50 px-4 py-3">
-            {open === 'search' ? <EpdSearch onPick={(item) => act(r.lineItemId, item.source === 'quarry' ? { action: 'choose_quarry', quarryProductId: Number(item.id) } : { action: 'choose_epd', epdId: item.epdId })} initial={r.material} /> : <PdfUpload lineItemId={r.lineItemId} onConfirm={(epdId) => act(r.lineItemId, { action: 'choose_epd', epdId })} />}
+            {open === 'search' ? <EpdSearch onPick={(item) => act(r.lineItemId, item.source === 'quarry' ? { action: 'choose_quarry', quarryProductId: Number(item.id) } : item.source === 'soda4lca' ? { action: 'choose_soda4lca', externalId: String(item.id) } : { action: 'choose_epd', epdId: item.epdId })} initial={r.material} /> : <PdfUpload lineItemId={r.lineItemId} onConfirm={(epdId) => act(r.lineItemId, { action: 'choose_epd', epdId })} />}
           </td>
         </tr>
       )}
@@ -173,6 +203,7 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
   const [q, setQ] = useState(initial);
   const [items, setItems] = useState<SearchItem[] | null>(null);
   const [offline, setOffline] = useState(false);
+  const [fallback, setFallback] = useState<'soda4lca' | 'cache' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function search(e: React.FormEvent) {
@@ -185,6 +216,7 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
     if (!res.ok) return setError(body.error);
     setItems(body.items);
     setOffline(body.offline);
+    setFallback(body.fallback ?? null);
   }
   return (
     <div className="space-y-2">
@@ -192,7 +224,8 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the EPD database (any language), e.g. Transportbeton C25/30" aria-label="Search EPDs" />
         <Button type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</Button>
       </form>
-      {offline && <p className="text-xs text-amber-700">Quarry offline, using cached data.</p>}
+      {offline && <p className="text-xs text-amber-700">{fallback === 'soda4lca' ? 'Quarry offline, showing soda4LCA results.' : 'Quarry offline, using cached data.'}</p>}
+      {!offline && fallback === 'soda4lca' && <p className="text-xs text-gray-500">No Quarry results; showing soda4LCA results.</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
       {items && items.length === 0 && <p className="text-xs text-gray-500">No EPDs with GWP data found.</p>}
       <ul className="divide-y rounded border bg-white">
@@ -201,7 +234,7 @@ function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; in
             <div>
               <div className="font-medium">{it.name}</div>
               <div className="text-gray-500">{it.manufacturer} · per {it.declared_unit} · A1–A3 {fmtNum(it.a1a3_gwp)} · stages {it.stages.join(' ')}{it.valid_until ? ` · valid until ${it.valid_until}` : ''}</div>
-              <div className="flex gap-1">{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
+              <div className="flex gap-1"><SourceBadge source={it.source === 'cache' ? it.epd_source ?? 'cache' : it.source} cached={it.source === 'cache'} />{it.quality_flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone="amber">{FLAG_LABEL[f] ?? f}</Badge>)}</div>
             </div>
             <Button size="sm" onClick={() => onPick(it)}>Use</Button>
           </li>

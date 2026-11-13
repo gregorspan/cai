@@ -1,0 +1,94 @@
+{
+  "flowInformation": {
+    "dataSetInformation": {
+      "UUID": "6cb92036-74d4-48a2-d6d2-08dc9affaf06",
+      "name": {
+        "baseName": [
+          {
+            "value": "Steel reinforcement products for concrete",
+            "lang": "en"
+          }
+        ]
+      },
+      "other": {
+        "anies": [
+          {
+            "Material": [
+              {
+                "BulkDetails": {
+                  "Name": {
+                    "value": "Material"
+                  },
+                  "PropertyData": [
+                    {
+                      "Data": {
+                        "value": "475.00000",
+                        "format": "float"
+                      },
+                      "property": "fe863cfd-8d65-ed11-9f5e-6045bd95222d"
+                    }
+                  ]
+                }
+              }
+            ],
+            "Metadata": {
+              "PropertyDetails": [
+                {
+                  "id": "fe863cfd-8d65-ed11-9f5e-6045bd95222d",
+                  "Name": {
+                    "value": "Tensile Strength (MPa)"
+                  },
+                  "Units": {
+                    "Unit": [
+                      {
+                        "Name": "Tensile Strength (MPa)"
+                      }
+                    ],
+                    "name": "Tensile Strength (MPa)",
+                    "description": "Tensile Strength (MPa)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "quantitativeReference": {
+      "referenceToReferenceFlowProperty": 0
+    }
+  },
+  "modellingAndValidation": {
+    "LCIMethod": {
+      "typeOfDataSet": "Product flow"
+    }
+  },
+  "administrativeInformation": {
+    "dataEntryBy": {
+      "timeStamp": 1720175039767
+    },
+    "publicationAndOwnership": {
+      "dataSetVersion": "00.01.000"
+    }
+  },
+  "flowProperties": {
+    "flowProperty": [
+      {
+        "referenceToFlowPropertyDataSet": {
+          "shortDescription": [
+            {
+              "value": "Steel reinforcement products for concrete",
+              "lang": "en"
+            }
+          ],
+          "type": "flow property data set",
+          "refObjectId": "93a60a56-a3c8-11da-a746-0800200b9a66",
+          "uri": "../flowproperties/93a60a56-a3c8-11da-a746-0800200b9a66.xml"
+        },
+        "meanValue": 1000,
+        "dataSetInternalID": 0
+      }
+    ]
+  },
+  "version": "1.0"
+}
