@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge, Banner, StatTile, Td, Th } from '@/components/carbon/ui';
+import { Badge, Banner, Details, StatTile, Td, Th } from '@/components/carbon/ui';
 import { CumulativeChart, type CumulativeDatum, type CumulativeMarker } from '@/components/carbon/cumulative-chart';
 import { fmtT } from '@/lib/format';
 import {
@@ -166,7 +166,7 @@ export function WholeLifeClient({ projectId, variants }: { projectId: number; va
       <section className="rounded-xl border bg-white p-4">
         <h2 className="text-lg font-medium text-gray-900">Cumulative carbon</h2>
         <p className="text-xs text-gray-500">
-          Each line is one variant. Open dots mark replacement events (and end of life in the last year) of the two compared variants; dashed lines mark break-even years. Hover for the value in each year.
+          Each line is one variant. Dots mark replacements; dashed lines mark break-even years. Hover for the value in each year.
         </p>
         <CumulativeChart
           data={chartData}
@@ -176,18 +176,47 @@ export function WholeLifeClient({ projectId, variants }: { projectId: number; va
           selectedYear={inspectYear === null ? null : year}
         />
         {results.length > 4 && <p className="text-xs text-gray-500">The chart shows 4 variants: the two compared and the next ones in order.</p>}
-        <div className="mt-4">
+        <Details summary="Inspect a year" className="mt-4">
           <label className="flex items-center gap-3 text-sm text-gray-700">
             Inspect year
             <input type="range" min={0} max={period} value={year} onChange={(e) => setInspectYear(Number(e.target.value))} className="w-64" />
             <span className="tabular-nums">{year}</span>
           </label>
           <YearTable a={a} b={b} year={year} />
+        </Details>
+      </section>
+
+
+
+
+
+      <section>
+        <h2 className="text-lg font-medium text-gray-900">Annual energy use <span className="text-sm font-normal text-gray-500">(delivered, kWh per year)</span></h2>
+        <p className="text-xs text-gray-500">
+          Enter an estimate per variant, e.g. from the energy certificate or a PHPP/EnergyPlus model. Without it, only materials and replacements are compared.
+        </p>
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+          {variants.map((v) => (
+            <EnergyEditor
+              key={v.id}
+              variantName={v.name}
+              variantId={v.id}
+              rows={energy[v.id] ?? []}
+              dirty={JSON.stringify(energy[v.id] ?? []) !== saved[v.id]}
+              annualKg={results.find((r) => r.id === v.id)!.annualOperationalKg}
+              onChange={(rows) => setEnergy((e) => ({ ...e, [v.id]: rows }))}
+              onSaved={(rows) => {
+                setEnergy((e) => ({ ...e, [v.id]: rows }));
+                setSaved((s) => ({ ...s, [v.id]: JSON.stringify(rows) }));
+              }}
+            />
+          ))}
         </div>
       </section>
 
       {cmp && (
-        <section className="grid gap-6 lg:grid-cols-2">
+        <Details summary="Results after 20, 30, 50 and 60 years, and what makes the difference">
+        <div className="grid gap-6 lg:grid-cols-2">
           <div>
             <h2 className="text-lg font-medium text-gray-900">After 20, 30, 50 and 60 years</h2>
             <p className="text-xs text-gray-500">Each row is its own study period, including end of life at its end.</p>
@@ -232,36 +261,11 @@ export function WholeLifeClient({ projectId, variants }: { projectId: number; va
             </div>
             <p className="mt-1 text-xs text-gray-500">Module D: {a.name} {fmtT(a.moduleDKg)} t, {b.name} {fmtT(b.moduleDKg)} t (reported separately, never added).</p>
           </div>
-        </section>
+        </div>
+        </Details>
       )}
 
-      <section>
-        <h2 className="text-lg font-medium text-gray-900">Annual energy use (delivered, kWh per year)</h2>
-        <p className="text-xs text-gray-500">
-          IFC data cannot tell how much energy a building uses, so enter an estimate per variant (e.g. from the energy certificate or a PHPP/EnergyPlus model).
-          Factors are constant over the study period; a carrier without a default factor needs one.
-        </p>
-        <div className="mt-3 grid gap-4 lg:grid-cols-2">
-          {variants.map((v) => (
-            <EnergyEditor
-              key={v.id}
-              variantName={v.name}
-              variantId={v.id}
-              rows={energy[v.id] ?? []}
-              dirty={JSON.stringify(energy[v.id] ?? []) !== saved[v.id]}
-              annualKg={results.find((r) => r.id === v.id)!.annualOperationalKg}
-              onChange={(rows) => setEnergy((e) => ({ ...e, [v.id]: rows }))}
-              onSaved={(rows) => {
-                setEnergy((e) => ({ ...e, [v.id]: rows }));
-                setSaved((s) => ({ ...s, [v.id]: JSON.stringify(rows) }));
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-lg font-medium text-gray-900">Service lives and replacements</h2>
+      <Details summary="Service lives and replacements">
         <p className="text-xs text-gray-500">
           Defaults from RICS (2017) Table 9. A component is replaced like-for-like at every end of its service life before the end of the study period.
           Changes here apply to all variants and are not saved.
@@ -308,11 +312,13 @@ export function WholeLifeClient({ projectId, variants }: { projectId: number; va
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {[a, b].filter((r, i, all) => all.indexOf(r) === i).map((r) => <EventList key={r.id} r={r} />)}
         </div>
-      </section>
+      </Details>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <Details summary="What is included in each total">
+        <div className="grid gap-4 lg:grid-cols-2">
         {[a, b].filter((r, i, all) => all.indexOf(r) === i).map((r) => <ModuleList key={r.id} r={r} />)}
-      </section>
+        </div>
+      </Details>
 
       {cmp && <ExplainPanel projectId={projectId} aId={aId} bId={bId} period={period} overrides={overrides} unsaved={JSON.stringify(energy[aId] ?? []) !== saved[aId] || JSON.stringify(energy[bId] ?? []) !== saved[bId]} />}
     </div>
@@ -422,10 +428,10 @@ function EnergyEditor({
       </div>
       <div className="mt-3 flex items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => onChange([...rows, { endUse: 'heating', carrier: 'electricity', kwhPerYear: 0, factorKgPerKwh: null }])}>Add energy use</Button>
-        <Button size="sm" onClick={save} disabled={!dirty || busy}>{busy ? 'Saving…' : dirty ? 'Save' : 'Saved'}</Button>
+        {(dirty || busy) && <Button size="sm" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>}
         {error && <span className="text-xs text-red-700">{error}</span>}
       </div>
-      <p className="mt-2 text-xs text-gray-500">Empty factor = default (hover &ldquo;kg/kWh&rdquo; for its source). No rows = operational carbon not included, not zero.</p>
+      {rows.length > 0 && <p className="mt-2 text-xs text-gray-500">Leave the factor empty to use the default (hover &ldquo;kg/kWh&rdquo; for its source).</p>}
     </div>
   );
 }

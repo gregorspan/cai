@@ -22,7 +22,8 @@ async function sampleFile(name: string) {
   return new File([await res.blob()], name);
 }
 
-export function AddVariantForm({ projectId, remaining }: { projectId: number; remaining: number }) {
+/** `bare`: no card frame or heading, for use inside a collapsible section that already has one. */
+export function AddVariantForm({ projectId, remaining, bare = false }: { projectId: number; remaining: number; bare?: boolean }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -98,13 +99,12 @@ export function AddVariantForm({ projectId, remaining }: { projectId: number; re
   const pending = rows.filter((r) => r.state !== 'done');
 
   return (
-    <section className="space-y-4 rounded-xl border bg-white p-4">
+    <section className={cn('space-y-4', !bare && 'rounded-xl border bg-white p-4')}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium text-gray-900">Add variants</h2>
+          {!bare && <h2 className="text-lg font-medium text-gray-900">Add variants</h2>}
           <p className="text-sm text-gray-600">
-            A variant is one design option of this building. Drop all your files at once: each Excel bill of quantities is paired with the IFC model that has a
-            similar name.
+            Drop the Excel bill of quantities for each design option, plus its IFC model if you have one. Files with similar names are paired automatically.
           </p>
         </div>
         <div className="flex gap-2">

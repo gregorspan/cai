@@ -75,3 +75,37 @@ export function Th({ children, className }: { children?: React.ReactNode; classN
 export function Td({ children, className, colSpan }: { children?: React.ReactNode; className?: string; colSpan?: number }) {
   return <td colSpan={colSpan} className={cn('px-3 py-2 align-top text-sm text-gray-800', className)}>{children}</td>;
 }
+
+/** Collapsible section: keeps detail one click away instead of on the page by default. */
+export function Details({ summary, children, className, open }: { summary: React.ReactNode; children: React.ReactNode; className?: string; open?: boolean }) {
+  return (
+    <details open={open} className={cn('group rounded-xl border bg-white', className)}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-gray-900 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+        <span>{summary}</span>
+        <span className="text-gray-400 transition-transform group-open:rotate-90" aria-hidden>›</span>
+      </summary>
+      <div className="border-t px-4 py-4">{children}</div>
+    </details>
+  );
+}
+
+/** Ranked horizontal bars with value and share; easier to scan than a two-column table. */
+export function BarList({ rows, total, unit = 't' }: { rows: { key: string; value: number }[]; total: number; unit?: string }) {
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
+  return (
+    <ul className="mt-3 space-y-2 text-sm">
+      {rows.map((r) => (
+        <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+          <span className="truncate text-gray-700" title={r.key}>{r.key}</span>
+          <span className="tabular-nums text-gray-900">
+            {(r.value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} {unit}
+            {total > 0 && <span className="ml-1 text-xs text-gray-500">{Math.round((r.value / total) * 100)}%</span>}
+          </span>
+          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+            <div className={cn('h-full rounded-full', r.value < 0 ? 'bg-[#1baf7a]' : 'bg-[#2a78d6]')} style={{ width: `${Math.max(1, (Math.abs(r.value) / max) * 100)}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

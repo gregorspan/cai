@@ -16,9 +16,9 @@ export function CompletenessSummaryPanel({ s, href }: { s: CompletenessSummary; 
           {s.complete ? <Badge tone="green">complete</Badge> : <Badge tone="amber">partial</Badge>}
         </h2>
         <div className="flex items-center gap-2 text-xs">
-          <Badge tone="red">{s.byPriority.high} high</Badge>
+          <Badge tone="red">{s.byPriority.high} important</Badge>
           <Badge tone="amber">{s.byPriority.medium} medium</Badge>
-          <Badge tone="gray">{s.byPriority.low} low</Badge>
+          <Badge tone="gray">{s.byPriority.low} minor</Badge>
           {href && <Link href={href} className="ml-2 text-blue-700 hover:underline">See missing data →</Link>}
         </div>
       </div>
@@ -54,11 +54,14 @@ export function CompletenessSummaryPanel({ s, href }: { s: CompletenessSummary; 
           hint={<>estimated for {s.gwp.estimatedMissing.items} part{s.gwp.estimatedMissing.items === 1 ? '' : 's'} from reference ranges; <b>{s.gwp.unknownItems} cannot be estimated</b></>}
         />
       </div>
-      <p className="mt-2 text-xs text-gray-500">
+      <details className="mt-2 text-xs text-gray-500">
+        <summary className="cursor-pointer">How this is measured</summary>
+        <p className="mt-1">
         {s.lines.included}/{s.lines.total} material lines counted · {s.unmatchedMaterials} unmatched material{s.unmatchedMaterials === 1 ? '' : 's'} · {s.missingQuantities} missing quantit{s.missingQuantities === 1 ? 'y' : 'ies'}
         {s.stagesMissing.length > 0 && <> · stages not declared everywhere: {s.stagesMissing.join(', ')}</>}. {s.longTerm.note}
         {' '}Verified = a person confirmed the EPD, it is product-specific and valid, and the density came from the bill of quantities. Estimates use screening ranges and are never added to the total.
-      </p>
+        </p>
+      </details>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { pageTeam, projectsForTeam } from '@/lib/views';
 import { NewProjectForm } from './new-project-form';
 import { StatusChip } from '@/components/carbon/ui';
@@ -33,21 +34,17 @@ export default async function ProjectsPage() {
           )}
           {projects.map((p) => (
             <li key={p.id}>
-              <Link href={`/projects/${p.id}`} className="block rounded-xl border bg-white p-4 hover:border-gray-400">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium text-gray-900">{p.name}</div>
-                    <div className="text-xs text-gray-500">
-                      {p.buildingType ?? 'Building'} · floor area {p.gfaM2 ? `${p.gfaM2} m²` : 'not set'} · {p.variants.length} variant(s)
-                    </div>
+              <Link href={`/projects/${p.id}`} className="flex items-center justify-between gap-4 rounded-xl border bg-white p-4 hover:border-gray-400">
+                <div className="min-w-0">
+                  <div className="font-medium text-gray-900">{p.name}</div>
+                  <div className="truncate text-sm text-gray-500">
+                    {p.buildingType ?? 'Building'}{p.gfaM2 ? ` · ${p.gfaM2} m²` : ''}
                   </div>
-                  <div className="flex flex-wrap justify-end gap-1">
-                    {p.variants.map((v) => (
-                      <span key={v.id} className="flex items-center gap-1 text-xs text-gray-600">
-                        {v.name} <StatusChip status={v.status} />
-                      </span>
-                    ))}
-                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3 text-sm text-gray-600">
+                  {p.variants.some((v) => v.status !== 'ready') && <StatusChip status={p.variants.some((v) => v.status === 'error') ? 'error' : 'matching'} />}
+                  <span>{p.variants.length} {p.variants.length === 1 ? 'variant' : 'variants'}</span>
+                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden />
                 </div>
               </Link>
             </li>

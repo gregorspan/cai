@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,7 @@ import { Badge, StatusChip, Td, Th } from '@/components/carbon/ui';
 import { Provenance, type ProvenanceInfo } from '@/components/carbon/provenance';
 import { fmtNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ChevronDown } from 'lucide-react';
 import { Term } from '@/components/carbon/term';
 import { QuantitySourceBadge } from '@/components/carbon/quantity-source-badge';
 import type { QuantitySource } from '@/lib/import/quantity-source';
@@ -138,6 +139,7 @@ export function MaterialsTable({ rows, variantId, readOnly = false }: { rows: Ma
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'excluded' | 'review'>('all');
+  const [query, setQuery] = useState('');
 
   async function act(lineItemId: number, body: object, endpoint: 'match' | 'layers' = 'match') {
     setBusy(lineItemId);
@@ -162,97 +164,151 @@ export function MaterialsTable({ rows, variantId, readOnly = false }: { rows: Ma
   }
   const layerAct = (lineItemId: number, body: object) => act(lineItemId, body, 'layers');
 
-  const shown = rows.filter((r) => (filter === 'all' ? true : filter === 'excluded' ? !r.included : r.status === 'needs_review'));
+  const needle = query.trim().toLowerCase();
+  const shown = rows
+    .filter((r) => (filter === 'all' ? true : filter === 'excluded' ? !r.included : r.status === 'needs_review'))
+    .filter((r) => !needle || `${r.material} ${r.description} ${r.epd?.name ?? ''}`.toLowerCase().includes(needle));
 
   return (
     <section className="space-y-3">
-      <p className="text-xs text-gray-500">
-        Lines marked <i>auto-matched</i> or <i>confirmed</i> are counted in the total. Rows with an amber background are not counted yet: <b>Confirm</b> the suggested EPD if it fits the material, or use{' '}
-        <b>Change EPD</b> to pick another one. Hover a status, flag or kg value for details.
-      </p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {(['all', 'excluded', 'review'] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 ${filter === f ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'}`}>
-            {f === 'all' ? `All (${rows.length})` : f === 'excluded' ? `Excluded (${rows.filter((r) => !r.included).length})` : `Needs review (${rows.filter((r) => r.status === 'needs_review').length})`}
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 ${filter === f ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+            {f === 'all' ? `All (${rows.length})` : f === 'excluded' ? `Not counted (${rows.filter((r) => !r.included).length})` : `Needs review (${rows.filter((r) => r.status === 'needs_review').length})`}
           </button>
         ))}
-        {error && <span className="text-red-600">{error}</span>}
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search materials…" aria-label="Search materials" className="ml-auto h-8 w-56" />
       </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="overflow-x-auto rounded-xl border bg-white">
         <table className="min-w-full divide-y">
           <thead className="bg-gray-50">
-            <tr><Th>Row</Th><Th><Term k="lineItem" /></Th><Th className="text-right">Qty</Th><Th>Match</Th><Th><Term k="epd" /></Th><Th><Term k="conversion" /></Th><Th className="text-right"><Term k="a1a3" align="right" /> kg CO₂e</Th><Th>Actions</Th></tr>
+            <tr><Th><Term k="lineItem">Material</Term></Th><Th className="text-right">Qty</Th><Th><Term k="epd" /></Th><Th>Match</Th><Th className="text-right"><Term k="a1a3" align="right" /> kg CO₂e</Th><Th /></tr>
           </thead>
           <tbody className="divide-y">
             {shown.map((r) => (
               <FragmentRow key={r.lineItemId} r={r} readOnly={readOnly} busy={busy === r.lineItemId} open={open?.id === r.lineItemId ? open.mode : null} setOpen={(mode) => setOpen(mode ? { id: r.lineItemId, mode } : null)} act={act} layerAct={layerAct} />
             ))}
+            {shown.length === 0 && <tr><Td colSpan={COLS} className="py-6 text-center text-gray-500">No lines match.</Td></tr>}
           </tbody>
         </table>
       </div>
+      <p className="text-xs text-gray-500">Only <i>auto-matched</i> and <i>confirmed</i> lines count in the total. Amber rows are not counted yet: confirm the suggested EPD or pick another one. Hover a kg value to see how it was calculated.</p>
     </section>
   );
 }
+
+const COLS = 6;
 
 function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: MaterialRow; readOnly: boolean; busy: boolean; open: 'search' | 'pdf' | null; setOpen: (m: 'search' | 'pdf' | null) => void; act: (id: number, body: object) => Promise<void>; layerAct: (id: number, body: object) => Promise<void> }) {
   const confirmedLayers = r.layers.filter((l) => l.confirmed);
   const proposed = r.layers.filter((l) => !l.confirmed);
   const layered = confirmedLayers.length > 0;
+  const [expanded, setExpanded] = useState(false);
+  // Links from the Missing data tab point at #line-<id>: open that row and bring it into view.
+  useEffect(() => {
+    if (window.location.hash !== `#line-${r.lineItemId}`) return;
+    setExpanded(true);
+    document.getElementById(`line-${r.lineItemId}`)?.scrollIntoView({ block: 'center' });
+  }, [r.lineItemId]);
+  const warnFlags = r.epd?.flags.length ?? 0;
   return (
     <>
-      <tr id={`line-${r.lineItemId}`} className={cn('scroll-mt-4 target:bg-blue-50', r.included ? '' : 'bg-amber-50/40')}>
-        <Td className="tabular-nums text-gray-500">{r.rowIndex}<div className="text-[10px]">{r.code}</div></Td>
-        <Td><div className="font-medium">{r.material}</div><div className="max-w-xs text-xs text-gray-500">{r.description}</div></Td>
-        <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}<div className="mt-0.5"><QuantitySourceBadge source={r.quantitySource} /></div></Td>
+      <tr id={`line-${r.lineItemId}`} className={cn('scroll-mt-4 target:bg-blue-50', r.included ? '' : 'bg-amber-50/50')}>
         <Td>
-          <StatusChip status={r.status} />
-          {r.confidence !== null && r.status !== 'confirmed' && <div className="mt-0.5 text-xs text-gray-500" title="How sure the AI is that this EPD fits. Below 70 % it needs review.">{(r.confidence * 100).toFixed(0)}% sure</div>}
+          <div className="font-medium">{r.material}</div>
+          <div className="max-w-xs truncate text-xs text-gray-500" title={r.description}>{r.description}</div>
         </Td>
-        <Td className="max-w-xs text-xs">
+        <Td className="text-right tabular-nums whitespace-nowrap">{fmtNum(r.quantity)} {r.unit}</Td>
+        <Td className="max-w-sm text-xs">
           {r.epd ? (
             <>
-              {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{r.epd.name}</a> : <span className="font-medium">{r.epd.name}</span>}
-              <div className="text-gray-500">{r.epd.manufacturer}{r.epd.code ? ` · ${r.epd.code}` : ''} · per {r.epd.declared}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}</div>
-              {(r.epd.scheme || r.epd.standard) && <div className="text-gray-500">{[r.epd.scheme, r.epd.standard].filter(Boolean).join(' · ')}</div>}
-              <div className="mt-0.5 flex flex-wrap gap-1">
-                <SourceBadge source={r.epd.source} />
-                {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={RED_FLAGS.has(f) ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
-                {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
-                {r.biogenicNote && <Badge title={`${r.biogenicNote}. The "Include biogenic carbon" toggle does not change this line.`}>biogenic data not available</Badge>}
+              <div className="truncate font-medium text-gray-900" title={r.epd.name}>
+                {r.epd.url ? <a href={r.epd.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{r.epd.name}</a> : r.epd.name}
               </div>
-              {r.reasoning && <div className="mt-0.5 italic text-gray-500">{r.reasoning}</div>}
+              <div className="truncate text-gray-500">
+                {r.epd.manufacturer ?? 'Unknown manufacturer'} · per {r.epd.declared}
+                {warnFlags > 0 && <button type="button" onClick={() => setExpanded(true)} className="ml-1 text-amber-700 hover:underline">· {warnFlags} note{warnFlags === 1 ? '' : 's'}</button>}
+              </div>
             </>
           ) : layered ? (
-            <span className="text-gray-500">Matched per layer ({confirmedLayers.length} layers, see below){r.biogenicNote && <span className="block text-gray-400">{r.biogenicNote}</span>}</span>
+            <span className="text-gray-500">Matched per layer ({confirmedLayers.length})</span>
           ) : (
-            <span className="text-gray-400">{r.reasoning ?? '–'}</span>
-          )}
-        </Td>
-        <Td className="max-w-[220px] text-xs text-gray-600">{r.conversion ?? '–'}</Td>
-        <Td className="text-right">
-          {r.included && r.provenance && r.a1a3 !== null ? (
-            <Provenance value={r.a1a3} info={r.provenance} />
-          ) : r.included && layered && r.a1a3 !== null ? (
-            <span className="tabular-nums" title="Sum of the layers below">{fmtNum(r.a1a3, 0)}</span>
-          ) : (
-            <span className="text-xs text-amber-700">{r.exclusionReason}</span>
+            <span className="text-gray-400">No EPD yet</span>
           )}
         </Td>
         <Td className="whitespace-nowrap">
-          {readOnly ? <span className="text-xs text-gray-400">read-only</span> : layered ? <div className="flex flex-col gap-1">
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'discard' })} title="Remove the layers and calculate the row as one material again">Remove layers</Button>
-          </div> : <div className="flex flex-col gap-1">
-            {r.canSplit && !proposed.length && <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'propose' })} title="The AI proposes the layers; quantities are computed from the thicknesses in the row. Nothing changes until you confirm.">{busy ? 'Splitting…' : 'Split into layers'}</Button>}
-            {r.epd && r.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })}>Confirm</Button>}
-            {r.status !== 'rejected' && r.epd && <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(r.lineItemId, { action: 'reject' })}>Reject</Button>}
-            <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'search' ? null : 'search')}>Change EPD</Button>
-            <Button size="sm" variant="ghost" onClick={() => setOpen(open === 'pdf' ? null : 'pdf')}>Upload EPD PDF</Button>
-          </div>}
+          <StatusChip status={r.status} />
+          {r.confidence !== null && r.status !== 'confirmed' && r.status !== 'no_match' && <span className="ml-1 text-xs text-gray-500" title="How sure the AI is that this EPD fits. Below 70 % it needs review.">{(r.confidence * 100).toFixed(0)}%</span>}
+        </Td>
+        <Td className="text-right whitespace-nowrap">
+          {r.included && r.provenance && r.a1a3 !== null ? (
+            <Provenance value={r.a1a3} info={r.provenance} />
+          ) : r.included && layered && r.a1a3 !== null ? (
+            <span className="tabular-nums" title="Sum of the layers">{fmtNum(r.a1a3, 0)}</span>
+          ) : (
+            <span className="text-xs text-amber-700" title={r.exclusionReason ?? undefined}>not counted</span>
+          )}
+        </Td>
+        <Td className="whitespace-nowrap text-right">
+          <div className="flex items-center justify-end gap-1">
+            {!readOnly && !layered && r.epd && r.status === 'needs_review' && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })}>Confirm</Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setExpanded((x) => !x)} aria-expanded={expanded} title="Details and more actions">
+              <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+            </Button>
+          </div>
         </Td>
       </tr>
+      {expanded && (
+        <tr>
+          <td colSpan={COLS} className="bg-gray-50/70 px-4 py-3 text-xs">
+            <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+              <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-gray-700">
+                <dt className="text-gray-500">Row</dt><dd>{r.rowIndex}{r.code ? ` · ${r.code}` : ''} · {r.description}</dd>
+                <dt className="text-gray-500">Quantity from</dt><dd><QuantitySourceBadge source={r.quantitySource} /></dd>
+                {r.epd && (
+                  <>
+                    <dt className="text-gray-500">EPD</dt>
+                    <dd>
+                      {r.epd.name}
+                      <span className="text-gray-500">{r.epd.code ? ` · ${r.epd.code}` : ''}{r.epd.validUntil ? ` · valid until ${r.epd.validUntil}` : ''}{r.epd.page ? ` · p. ${r.epd.page}` : ''}{r.epd.scheme || r.epd.standard ? ` · ${[r.epd.scheme, r.epd.standard].filter(Boolean).join(' · ')}` : ''}</span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <SourceBadge source={r.epd.source} />
+                        {r.epd.flags.map((f) => <Badge key={f} title={FLAG_HELP[f]} tone={RED_FLAGS.has(f) ? 'red' : 'amber'}>{FLAG_LABEL[f] ?? f}</Badge>)}
+                        {r.declaredStages.length > 0 && <Badge title="Life-cycle stages this EPD declares values for">{r.declaredStages.join(' ')}</Badge>}
+                        {r.biogenicNote && <Badge title={`${r.biogenicNote}. The "Include biogenic carbon" toggle does not change this line.`}>no biogenic split</Badge>}
+                      </div>
+                    </dd>
+                  </>
+                )}
+                {r.reasoning && <><dt className="text-gray-500">Why this match</dt><dd className="italic">{r.reasoning}</dd></>}
+                {r.conversion && <><dt className="text-gray-500"><Term k="conversion" /></dt><dd>{r.conversion}</dd></>}
+                {!r.included && r.exclusionReason && <><dt className="text-gray-500">Not counted</dt><dd className="text-amber-800">{r.exclusionReason}</dd></>}
+              </dl>
+              {!readOnly && (
+                <div className="flex flex-wrap content-start gap-2 md:flex-col">
+                  {layered ? (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'discard' })} title="Remove the layers and calculate the row as one material again">Remove layers</Button>
+                  ) : (
+                    <>
+                      {r.epd && r.status !== 'confirmed' && r.status !== 'needs_review' && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(r.lineItemId, { action: 'confirm' })} title="Mark this EPD as checked by a person">Confirm match</Button>}
+                      <Button size="sm" variant="outline" onClick={() => setOpen(open === 'search' ? null : 'search')}>Change EPD</Button>
+                      <Button size="sm" variant="outline" onClick={() => setOpen(open === 'pdf' ? null : 'pdf')}>Upload EPD PDF</Button>
+                      {r.canSplit && !proposed.length && <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'propose' })} title="The AI proposes the layers; quantities are computed from the thicknesses in the row. Nothing changes until you confirm.">{busy ? 'Splitting…' : 'Split into layers'}</Button>}
+                      {r.status !== 'rejected' && r.epd && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" disabled={busy} onClick={() => act(r.lineItemId, { action: 'reject' })}>Reject match</Button>}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </td>
+        </tr>
+      )}
       {proposed.length > 0 && !layered && (
         <tr>
-          <td colSpan={8} className="bg-blue-50/50 px-4 py-3 text-xs">
+          <td colSpan={COLS} className="bg-blue-50/50 px-4 py-3 text-xs">
             <p className="mb-1 font-medium">Proposed split into layers (not used until you confirm):</p>
             <LayerTable layers={proposed} />
             {!readOnly && (
@@ -266,7 +322,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: M
       )}
       {layered && (
         <tr>
-          <td colSpan={8} className="bg-gray-50/60 px-4 py-2 text-xs">
+          <td colSpan={COLS} className="bg-gray-50/60 px-4 py-2 text-xs">
             <LayerTable layers={confirmedLayers} actions={readOnly ? undefined : (l) => (
               <>
                 {l.epd && l.status !== 'confirmed' && <Button size="sm" variant="outline" disabled={busy} onClick={() => layerAct(r.lineItemId, { action: 'confirm_match', layerId: l.id })}>Confirm</Button>}
@@ -278,7 +334,7 @@ function FragmentRow({ r, readOnly, busy, open, setOpen, act, layerAct }: { r: M
       )}
       {open && !readOnly && (
         <tr>
-          <td colSpan={8} className="bg-gray-50 px-4 py-3">
+          <td colSpan={COLS} className="bg-gray-50 px-4 py-3">
             {open === 'search' ? <EpdSearch onPick={(item) => act(r.lineItemId, item.source === 'quarry' ? { action: 'choose_quarry', quarryProductId: Number(item.id) } : item.source === 'soda4lca' ? { action: 'choose_soda4lca', externalId: String(item.id) } : { action: 'choose_epd', epdId: item.epdId })} initial={r.material} /> : <PdfUpload lineItemId={r.lineItemId} onConfirm={(epdId) => act(r.lineItemId, { action: 'choose_epd', epdId })} />}
           </td>
         </tr>
