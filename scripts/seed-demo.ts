@@ -1,11 +1,14 @@
 /**
  * Demo seed (idempotent): demo user + team, project "Stavba M" with the three hackathon
  * variants imported from data/hackathon/, EPD matching once against live Quarry
- * (all fetched EPDs are stored in the DB, so the demo also works offline).
+ * (all fetched EPDs are stored in the DB, so the demo also works offline). Then fills the
+ * whole-life, certification and sustainability pages with labelled demo inputs (scripts/demo-extras.ts),
+ * only where nothing was entered yet.
  *
  *   pnpm seed:demo            # import + match
  *   pnpm seed:demo --studio   # also put the demo team on Studio (local demo only, bypasses Stripe)
  *   pnpm seed:demo --gfa 320  # set the project's gross floor area (m²)
+ *   pnpm seed:demo --reset-extras  # rewrite the demo whole-life, certification and sustainability inputs
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,6 +20,7 @@ import { importVariant } from '@/lib/variants/import';
 import { runMatchBatch } from '@/lib/match/batch';
 import { recalculateVariant } from '@/lib/variants/calc';
 import { closeQuarry } from '@/lib/quarry/client';
+import { seedDemoExtras } from './demo-extras';
 
 const DEMO_EMAIL = 'demo@carbonarchitect.local';
 const DEMO_PASSWORD = 'demo1234';
@@ -66,7 +70,7 @@ async function main() {
     await db.update(projects).set({ gfaM2: gfa }).where(eq(projects.id, project.id));
   }
 
-  const ids: { id: number; name: string }[] = [];
+  const ids: { id: number; name: string; key: string }[] = [];
   for (const v of VARIANTS) {
     let [row] = await db.select().from(variants).where(and(eq(variants.projectId, project.id), eq(variants.name, v.name)));
     if (!row) {
@@ -81,7 +85,7 @@ async function main() {
       row = res.variant;
       console.log(`imported ${v.name}: ${res.lineItems} line items, ${res.ifcElements} IFC elements${res.ifcWarning ? ` (${res.ifcWarning})` : ''}`);
     }
-    ids.push({ id: row.id, name: row.name });
+    ids.push({ id: row.id, name: row.name, key: v.key });
   }
 
   // Variants imported before models were stored (incl. optimized copies): attach the hackathon IFC for the 3D view.
@@ -94,6 +98,7 @@ async function main() {
   }
 
   if (!process.env.GEMINI_API_KEY) {
+    await seedDemoExtras(project, user.id, ids, { reset: process.argv.includes('--reset-extras') });
     console.error('\nGEMINI_API_KEY is not set: variants were imported but EPD matching was skipped. Set it in .env and run `pnpm seed:demo` again.');
     process.exitCode = 3;
     return;
@@ -124,6 +129,7 @@ async function main() {
     }
   }
   if (failed) process.exitCode = 1;
+  await seedDemoExtras(project, user.id, ids, { reset: process.argv.includes('--reset-extras') });
   console.log(`\nLog in as ${DEMO_EMAIL} / ${DEMO_PASSWORD} → /projects`);
 }
 
