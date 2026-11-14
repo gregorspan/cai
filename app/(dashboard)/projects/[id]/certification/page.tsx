@@ -8,14 +8,15 @@ import { Banner } from '@/components/carbon/ui';
 import { SYSTEMS } from '@/lib/certification/catalogs';
 import { findAssessment, historyOf, listEvidence, loadAssessment } from '@/lib/certification/service';
 import { CertificationDashboard, StartAssessment, type DashboardProps } from './certification-client';
+import { BreeamTab } from './breeam/breeam-page';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CertificationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CertificationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ scheme?: string }> }) {
   const { user, teamId, ent } = await pageTeam();
   const [project] = await db.select().from(projects).where(and(eq(projects.id, Number((await params).id)), eq(projects.teamId, teamId)));
   if (!project) notFound();
-  const row = await findAssessment(project.id);
+  const scheme = (await searchParams).scheme === 'breeam' ? 'breeam' : 'leed';
 
   const header = (
     <div>
@@ -25,9 +26,31 @@ export default async function CertificationPage({ params }: { params: Promise<{ 
         Which certification criteria your project data already supports, what is missing, and which actions improve readiness. This is an internal readiness
         assessment, not an official certification or review.
       </p>
+      <nav className="mt-4 flex gap-1 border-b" aria-label="Certification system">
+        {(
+          [
+            ['leed', 'LEED v5 BD+C', `/projects/${project.id}/certification`],
+            ['breeam', 'BREEAM Materials (research preview)', `/projects/${project.id}/certification?scheme=breeam`],
+          ] as const
+        ).map(([key, label, href]) => (
+          <Link key={key} href={href} aria-current={scheme === key ? 'page' : undefined} className={`-mb-px border-b-2 px-4 py-2 text-sm ${scheme === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            {label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 
+  if (scheme === 'breeam') {
+    return (
+      <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8">
+        {header}
+        <BreeamTab project={project} userId={user.id} teamId={teamId} allStages={ent.allStages} />
+      </main>
+    );
+  }
+
+  const row = await findAssessment(project.id);
   if (!row) {
     return (
       <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8">
