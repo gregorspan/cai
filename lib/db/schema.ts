@@ -561,6 +561,146 @@ export const variantEnergy = pgTable(
   (t) => [uniqueIndex('variant_energy_uq').on(t.variantId, t.endUse, t.carrier)]
 );
 
+// ---------------------------------------------------------------------------
+// Certification Intelligence (LEED v5 readiness). The certification catalog (criteria, points,
+// rules) is versioned code in lib/certification/catalogs; these tables hold only project-side
+// state. Nothing here records an official certification unless an official decision is supplied.
+// ---------------------------------------------------------------------------
+
+/** One readiness assessment of a project against one certification scheme. */
+export const certificationAssessments = pgTable(
+  'certification_assessments',
+  {
+    id: serial('id').primaryKey(),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** Scheme id from lib/certification/catalogs, e.g. 'leed-v5-bdc-nc' */
+    schemeId: varchar('scheme_id', { length: 40 }).notNull(),
+    /** Catalog version the assessment was last evaluated with */
+    catalogVersion: varchar('catalog_version', { length: 60 }).notNull(),
+    /** Desired level key, e.g. 'gold'; null = none chosen */
+    targetLevel: varchar('target_level', { length: 20 }),
+    /** Variant assessed as the design (MRp2/MRc2 proposed) */
+    designVariantId: integer('design_variant_id').references(() => variants.id, { onDelete: 'set null' }),
+    /** Variant used as the reduction baseline (MRc2) */
+    baselineVariantId: integer('baseline_variant_id').references(() => variants.id, { onDelete: 'set null' }),
+    /** Demo/test data, never a real project assessment */
+    isDemo: boolean('is_demo').notNull().default(false),
+    createdBy: integer('created_by').references(() => users.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('certification_assessments_project_scheme_uq').on(t.projectId, t.schemeId)]
+);
+
+/** User-entered state of one criterion (declarations, chosen pathways, structured answers, official result). */
+export const criterionAssessments = pgTable(
+  'criterion_assessments',
+  {
+    id: serial('id').primaryKey(),
+    assessmentId: integer('assessment_id')
+      .notNull()
+      .references(() => certificationAssessments.id, { onDelete: 'cascade' }),
+    criterionCode: varchar('criterion_code', { length: 20 }).notNull(),
+    notApplicable: boolean('not_applicable').notNull().default(false),
+    notApplicableReason: text('not_applicable_reason'),
+    selectedPathways: text('selected_pathways').array().notNull().default([]),
+    /** User-declared points (unverified) */
+    declaredPoints: integer('declared_points'),
+    declaredNote: text('declared_note'),
+    declaredBy: integer('declared_by').references(() => users.id),
+    expertReviewRequested: boolean('expert_review_requested').notNull().default(false),
+    markedNotMet: boolean('marked_not_met').notNull().default(false),
+    /** Officially awarded points; only set together with an official decision reference */
+    officialPoints: integer('official_points'),
+    officialReference: text('official_reference'),
+    /** Criterion-specific structured inputs (e.g. MRp2 scope answers and hotspot strategies) */
+    data: jsonb('data').notNull().default({}),
+    updatedBy: integer('updated_by').references(() => users.id),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('criterion_assessments_uq').on(t.assessmentId, t.criterionCode)]
+);
+
+export const EVIDENCE_TYPES = ['document', 'structured_data', 'declaration', 'official_decision'] as const;
+export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
+export const EVIDENCE_VERIFICATIONS = ['submitted', 'accepted', 'rejected', 'needs_review'] as const;
+export type EvidenceVerification = (typeof EVIDENCE_VERIFICATIONS)[number];
+
+/** Evidence attached to a criterion requirement. The original file is kept unchanged. */
+export const assessmentEvidence = pgTable(
+  'assessment_evidence',
+  {
+    id: serial('id').primaryKey(),
+    assessmentId: integer('assessment_id')
+      .notNull()
+      .references(() => certificationAssessments.id, { onDelete: 'cascade' }),
+    criterionCode: varchar('criterion_code', { length: 20 }).notNull(),
+    requirementId: varchar('requirement_id', { length: 60 }),
+    evidenceType: varchar('evidence_type', { length: 20 }).$type<EvidenceType>().notNull(),
+    filename: text('filename'),
+    mimeType: varchar('mime_type', { length: 100 }),
+    sizeBytes: integer('size_bytes'),
+    sha256: text('sha256'),
+    data: bytea('data'),
+    /** Values extracted by AI or typed by a user; unverified until reviewed */
+    extractedValues: jsonb('extracted_values'),
+    sourcePage: integer('source_page'),
+    declaration: text('declaration'),
+    verification: varchar('verification', { length: 20 }).$type<EvidenceVerification>().notNull().default('submitted'),
+    reviewerId: integer('reviewer_id').references(() => users.id),
+    reviewedAt: timestamp('reviewed_at'),
+    reviewNote: text('review_note'),
+    uploadedBy: integer('uploaded_by').references(() => users.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('assessment_evidence_assessment_idx').on(t.assessmentId, t.criterionCode)]
+);
+
+/** State of a generated action (the actions themselves are derived by lib/certification/recommend.ts). */
+export const certificationActions = pgTable(
+  'certification_actions',
+  {
+    id: serial('id').primaryKey(),
+    assessmentId: integer('assessment_id')
+      .notNull()
+      .references(() => certificationAssessments.id, { onDelete: 'cascade' }),
+    actionKey: varchar('action_key', { length: 120 }).notNull(),
+    /** 'open' | 'done' | 'dismissed'. Done does not mean the requirement is met. */
+    status: varchar('status', { length: 20 }).notNull().default('open'),
+    note: text('note'),
+    updatedBy: integer('updated_by').references(() => users.id),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('certification_actions_uq').on(t.assessmentId, t.actionKey)]
+);
+
+/** Append-only change log of an assessment (inputs and evaluated status changes). */
+export const assessmentHistory = pgTable(
+  'assessment_history',
+  {
+    id: serial('id').primaryKey(),
+    assessmentId: integer('assessment_id')
+      .notNull()
+      .references(() => certificationAssessments.id, { onDelete: 'cascade' }),
+    criterionCode: varchar('criterion_code', { length: 20 }),
+    event: varchar('event', { length: 40 }).notNull(),
+    detail: jsonb('detail').notNull().default({}),
+    catalogVersion: varchar('catalog_version', { length: 60 }),
+    userId: integer('user_id').references(() => users.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('assessment_history_assessment_idx').on(t.assessmentId, t.createdAt)]
+);
+
+export type CertificationAssessmentRow = typeof certificationAssessments.$inferSelect;
+export type CriterionAssessmentRow = typeof criterionAssessments.$inferSelect;
+export type AssessmentEvidenceRow = typeof assessmentEvidence.$inferSelect;
+export type CertificationActionRow = typeof certificationActions.$inferSelect;
+export type AssessmentHistoryRow = typeof assessmentHistory.$inferSelect;
+
 export type Project = typeof projects.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type ModelVersion = typeof modelVersions.$inferSelect;
