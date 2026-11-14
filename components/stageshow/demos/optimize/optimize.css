@@ -1,0 +1,375 @@
+/* CarbonArchitect AI, Optimizer. Every rule is scoped under .cx. */
+.cx {
+  & .ss-stage {
+    --gutter: 36px;
+    /* How far the window runs past the stage's right edge */
+    --bleed: 76px;
+    --cx-blue: #2a78d6;
+    --cx-muted: #9b9a93;
+    --cx-grid: #e7e6e2;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ss-text-strong);
+  }
+
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+    --bleed: 40px;
+  }
+
+  /* Corner bleed: one gutter in from the top and left, off the right and bottom */
+  .cx-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: calc(720px - var(--gutter) + var(--bleed));
+    height: 470px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  [data-layout='compact'] .cx-win {
+    width: calc(358px - var(--gutter) + var(--bleed));
+  }
+
+  .cx-body {
+    height: 100%;
+    /* Words stop a gutter short of what is visible, not of the window */
+    padding: 16px calc(24px + var(--bleed)) 0 24px;
+    background: var(--ss-surface);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  [data-layout='compact'] .cx-body {
+    padding: 14px calc(16px + var(--bleed)) 0 16px;
+  }
+
+  /* ---- Breadcrumb with the product's name ---- */
+
+  .cx-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ss-text);
+    font-size: 12px;
+  }
+
+  .cx-leaf {
+    flex: none;
+    color: #1baf7a;
+  }
+
+  .cx-brand {
+    color: var(--ss-text-strong);
+    font-weight: 600;
+  }
+
+  .cx-slash {
+    color: var(--cx-muted);
+  }
+
+  /* ---- Variant header: name and versions, the A1–A3 total ---- */
+
+  .cx-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+
+  .cx-left {
+    display: grid;
+    gap: 6px;
+  }
+
+  [data-layout='compact'] .cx-head {
+    align-items: center;
+    margin: 6px 0 12px;
+  }
+
+  [data-layout='compact'] .cx-title {
+    font-size: 17px;
+  }
+
+  [data-layout='compact'] .cx-stat__value {
+    font-size: 22px;
+  }
+
+  .cx-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cx-title {
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .cx-vers {
+    display: flex;
+    align-items: center;
+  }
+
+  .ss-badge.cx-ver {
+    background: var(--ss-surface);
+    box-shadow: inset 0 0 0 1px var(--cx-grid);
+    color: var(--ss-text);
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .ss-badge.cx-ver[data-on] {
+    background: #1f2328;
+    box-shadow: inset 0 0 0 1px #1f2328;
+    color: #fff;
+  }
+
+  /* The v2 pill opens its own width beside v1 as the version is saved */
+  .cx-ver-slot {
+    display: grid;
+    grid-template-columns: 0fr;
+    opacity: 0;
+    transition: grid-template-columns 0.4s cubic-bezier(0.45, 0, 0.1, 1) 0.15s, opacity 0.15s ease;
+  }
+
+  .cx-ver-slot > * {
+    min-width: 0;
+    margin-left: 6px;
+  }
+
+  .cx-ver-slot[data-open] {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transition: grid-template-columns 0.45s cubic-bezier(0.45, 0, 0.1, 1), opacity 0.3s ease 0.35s;
+  }
+
+  .cx-ver-slot {
+    overflow: hidden;
+  }
+
+  .cx-stat {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+  }
+
+
+  .cx-stat__line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .cx-stat__value {
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .cx-stat__unit {
+    color: var(--ss-text);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .cx-stat__sub {
+    color: var(--ss-text);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* The saving sits before the total in a slot it always has, so the number
+     never moves when it arrives */
+  .cx-delta {
+    will-change: transform;
+    align-self: center;
+    margin-right: 4px;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .cx-delta[data-show] {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.45s ease 0.5s, transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1) 0.5s;
+  }
+
+  [data-layout='compact'] .cx-stat__sub {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  [data-layout='compact'] .cx-delta {
+    margin-right: 2px;
+  }
+
+  .cx-delta .ss-badge {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Tabs and the target ---- */
+
+  .cx-tabs {
+    border-bottom-color: var(--cx-grid);
+  }
+
+  .cx-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--cx-grid);
+  }
+
+  .cx-cut {
+    color: var(--ss-text);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  [data-layout='compact'] .cx-cut {
+    display: none;
+  }
+
+  .cx-seg {
+    flex: none;
+  }
+
+  .cx-go {
+    margin-left: auto;
+  }
+
+  .cx-go[data-state='saved'] {
+    background: #14935f;
+  }
+
+  /* ---- Hotspots that become swaps ---- */
+
+  .cx-list {
+    display: grid;
+    margin: 0 -9px;
+  }
+
+  .cx-row {
+    border-radius: 0;
+  }
+
+  /* The hairline keeps the content's inset; the row's padding only pads */
+  .cx-row::after {
+    content: '';
+    position: absolute;
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    height: 1px;
+    background: var(--cx-grid);
+  }
+
+  .cx-row .ss-row__title {
+    font-weight: 600;
+  }
+
+  .cx-kg {
+    color: var(--ss-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cx-sub {
+    display: grid;
+    width: 100%;
+  }
+
+  .cx-share,
+  .cx-swap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  .cx-meter {
+    --ss-accent: #b9b8b1;
+    --ss-accent-2: #b9b8b1;
+    flex: none;
+    width: 120px;
+    height: 5px;
+  }
+
+  [data-layout='compact'] .cx-meter {
+    width: 80px;
+  }
+
+  .cx-pct {
+    color: var(--ss-text);
+  }
+
+  .cx-to {
+    overflow: hidden;
+    color: var(--ss-text-strong);
+    text-overflow: ellipsis;
+  }
+
+  .cx-cost {
+    color: var(--cx-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cx-saved {
+    flex: none;
+    min-width: 50px;
+    color: #14935f;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+}
+
+.cx .cx-tabrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  border-bottom: 1px solid var(--cx-grid);
+}
+
+.cx .cx-tabrow .cx-tabs {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.cx .cx-tabrow .cx-go {
+  margin-bottom: 6px;
+}
+
+.cx .cx-meta {
+  display: grid;
+}
+
+.cx .cx-stat {
+  gap: 6px;
+}
+
+.cx .cx-stat__value {
+  line-height: 1.25;
+}
+
+.cx .cx-go__in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cx .cx-go__in > svg {
+  flex: none;
+}

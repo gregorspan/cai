@@ -1,0 +1,635 @@
+/* CarbonArchitect AI, EPD forensics. Corner bleed on a white page: no plate,
+   the browser one gutter in from the top and left, off the right and bottom. */
+
+.cum {
+  & .ss-stage {
+    --gutter: 40px;
+    --pad-l: 24px;
+    /* Content stops a gutter short of the stage's right edge; the window's
+       own surface carries on past it, off stage */
+    --pad-r: 100px;
+    --ss-font: var(--font-manrope, 'Manrope'), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --ss-accent: #1baf7a;
+    --ss-accent-soft: rgba(27, 175, 122, 0.12);
+    --ss-success: #1baf7a;
+    --ss-success-soft: rgba(27, 175, 122, 0.13);
+    --ss-success-text: #0d7a52;
+    --ss-warning: #eda100;
+    --ss-warning-soft: rgba(237, 161, 0, 0.15);
+    --ss-warning-text: #8f5f00;
+    --ss-text-faint: #9b9a93;
+    --cum-blue: #2a78d6;
+    --cum-grid: #e7e6e2;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+    --pad-l: 16px;
+    --pad-r: 74px;
+  }
+
+  .cum-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 740px;
+    height: 460px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .ss-stage[data-layout='compact'] .cum-win {
+    width: 400px;
+    height: 440px;
+  }
+
+  .cum-body {
+    overflow: hidden;
+    background: var(--ss-surface);
+  }
+
+  .cum-app {
+    height: 100%;
+    color: var(--ss-text-strong);
+    font-size: 13px;
+  }
+
+  /* ---- App header: the product's own mark, nothing else real ---- */
+
+  .cum-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 var(--pad-r) 0 var(--pad-l);
+    border-bottom: 1px solid var(--cum-grid);
+  }
+
+  .cum-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .cum-leaf {
+    flex: none;
+    color: var(--ss-accent);
+  }
+
+  .cum-top__end {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  /* ---- Two pages in one body, crossfaded with a small rise ---- */
+
+  .cum-views {
+    position: relative;
+  }
+
+  .cum-view {
+    position: absolute;
+    inset: 0 0 auto 0;
+    opacity: 0;
+    translate: 0 8px;
+    pointer-events: none;
+    will-change: transform;
+    transition: opacity 0.2s ease, translate 0.2s ease;
+  }
+
+  .cum-view[data-on] {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.25s ease 0.06s, translate 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) 0.06s;
+  }
+
+  .cum-page {
+    position: relative;
+    padding: 16px var(--pad-r) 0 var(--pad-l);
+  }
+
+  .cum-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    height: 42px;
+  }
+
+  .cum-head__titles {
+    display: grid;
+    gap: 3px;
+  }
+
+  .cum-crumb {
+    justify-self: start;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--ss-text-faint);
+    border-radius: 4px;
+    transition: color 0.15s ease;
+  }
+
+  .cum-crumb[data-hover] {
+    color: var(--ss-text-strong);
+  }
+
+  .cum-title {
+    font-size: 18px;
+    line-height: 23px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .cum-meta {
+    padding-bottom: 3px;
+    font-size: 12px;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .cum-label {
+    margin-top: 16px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ss-text);
+  }
+
+  .cum-label--gap {
+    margin-top: 20px;
+  }
+
+  .ss-stage[data-layout='compact'] .cum-label {
+    margin-top: 14px;
+  }
+
+  /* ---- The drop zone, which becomes the paired variant ---- */
+
+  .cum-zone {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 88px;
+    padding: 0 16px;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color 0.18s ease, box-shadow 0.25s ease;
+  }
+
+  .ss-stage[data-layout='compact'] .cum-zone {
+    height: 96px;
+    padding: 0 14px;
+  }
+
+  /* The dashed edge is drawn once at full size and only fades */
+  .cum-zone__dash {
+    position: absolute;
+    inset: 0;
+    border: 1.5px dashed #d3d2cc;
+    border-radius: inherit;
+    transition: border-color 0.18s ease, opacity 0.3s ease;
+    pointer-events: none;
+  }
+
+  .cum-zone[data-over] {
+    background: color-mix(in srgb, var(--cum-blue) 6%, #fff);
+  }
+
+  .cum-zone[data-over] .cum-zone__dash {
+    border-color: var(--cum-blue);
+  }
+
+  .cum-zone[data-paired] {
+    background: #fafaf8;
+    box-shadow: inset 0 0 0 1px var(--cum-grid);
+  }
+
+  .cum-zone[data-paired] .cum-zone__dash {
+    opacity: 0;
+  }
+
+  .cum-zone__states {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cum-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cum-empty__icon {
+    flex: none;
+    color: var(--ss-text-faint);
+  }
+
+  .cum-empty__lines {
+    display: grid;
+    gap: 3px;
+  }
+
+  .cum-empty__title {
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cum-empty__sub {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ss-text);
+  }
+
+  .cum-paired {
+    display: grid;
+    gap: 5px;
+    justify-items: start;
+  }
+
+  .cum-paired__name {
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+  }
+
+  .cum-paired .cum-file {
+    opacity: 0;
+    translate: 0 3px;
+    transition: opacity 0.3s ease, translate 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  .cum-zone[data-paired] .cum-paired .cum-file {
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0.12s;
+  }
+
+  .cum-zone[data-paired] .cum-paired .cum-file + .cum-file {
+    transition-delay: 0.2s;
+  }
+
+  .cum-file {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ss-text);
+    white-space: nowrap;
+    will-change: transform;
+  }
+
+  .cum-file svg {
+    flex: none;
+  }
+
+  .cum-xls {
+    color: #1f8a4c;
+  }
+
+  .cum-ifc {
+    color: var(--cum-blue);
+  }
+
+  .cum-import {
+    flex: none;
+    margin-left: 12px;
+    opacity: 0;
+    transition: opacity 0.3s ease 0.15s;
+  }
+
+  .cum-import[data-show] {
+    opacity: 1;
+  }
+
+  .ss-stage[data-layout='compact'] .cum-import {
+    position: absolute;
+    top: 11px;
+    right: 14px;
+  }
+
+  /* Compact: the name shares its line with Import, the files run under both */
+  .ss-stage[data-layout='compact'] .cum-paired__name {
+    line-height: 28px;
+  }
+
+  /* ---- Variants already in the project ---- */
+
+  .cum-vars {
+    display: grid;
+  }
+
+  .cum-var {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) 92px;
+    align-items: center;
+    gap: 16px;
+    height: 38px;
+    border-top: 1px solid var(--cum-grid);
+  }
+
+  .ss-stage[data-layout='compact'] .cum-var {
+    grid-template-columns: 104px minmax(0, 1fr) 84px;
+    gap: 12px;
+  }
+
+  .cum-var__name {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cum-var__track {
+    height: 6px;
+    border-radius: 3px;
+    background: #f1f0ec;
+    overflow: hidden;
+  }
+
+  .cum-var__fill {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: #cfcec8;
+  }
+
+  .cum-var__value {
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .cum-var > .ss-bar:last-child {
+    justify-self: end;
+  }
+
+  /* ---- Materials page ---- */
+
+  .cum-total {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+  }
+
+  .cum-total__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 22px;
+    line-height: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cum-total__unit {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--ss-text);
+  }
+
+  .cum-total__value > .ss-roll {
+    color: var(--ss-text-faint);
+    transition: color 0.3s ease;
+  }
+
+  .cum-total__value[data-done] > .ss-roll {
+    color: var(--ss-text-strong);
+  }
+
+  .cum-total__sub {
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ss-text-faint);
+    white-space: nowrap;
+  }
+
+  .cum-prog {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .cum-prog__text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .cum-prog__num {
+    color: var(--ss-text-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cum-prog__src {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--cum-blue);
+  }
+
+  .cum-meter {
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin-top: 7px;
+    background: #f1f0ec;
+  }
+
+  .cum-meter .ss-meter__fill {
+    transition-duration: 0.45s;
+  }
+
+  .cum-meter[data-tone='accent'] .ss-meter__fill {
+    background: var(--cum-blue);
+  }
+
+  .cum-table {
+    margin-top: 10px;
+  }
+
+  .cum-tr {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr) 140px;
+    align-items: center;
+    gap: 16px;
+    height: 38px;
+    border-top: 1px solid var(--cum-grid);
+    white-space: nowrap;
+  }
+
+  .cum-tr--head {
+    height: 30px;
+    border-top: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ss-text-faint);
+  }
+
+  .cum-table[data-layout='compact'] .cum-tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: 50px;
+    gap: 12px;
+  }
+
+  .cum-table[data-layout='compact'] .cum-tr:first-child {
+    border-top: 0;
+  }
+
+  .cum-end {
+    justify-self: end;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .cum-mat {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .cum-mat__name {
+    font-weight: 600;
+  }
+
+  .cum-mat__epd {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ss-text);
+  }
+
+  .cum-epd {
+    color: var(--ss-text);
+  }
+
+  /* A bar and its words share one cell: the bar fades as the words arrive */
+  .cum-slot {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .cum-slot > * {
+    grid-area: 1 / 1;
+  }
+
+  .cum-sk {
+    position: relative;
+    overflow: hidden;
+    transition: opacity 0.3s ease;
+  }
+
+  .cum-sk::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    translate: -100% 0;
+    animation: cum-shimmer 1.6s ease-in-out infinite;
+  }
+
+  .cum-real {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .cum-tr[data-ready] .cum-sk {
+    opacity: 0;
+  }
+
+  .cum-tr[data-ready] .cum-real {
+    opacity: 1;
+    transition: opacity 0.4s ease 0.08s;
+  }
+
+  .cum-total .ss-states__item[data-on] .cum-sk {
+    opacity: 1;
+  }
+
+  .cum-rest {
+    position: absolute;
+    top: 30px;
+    left: 46%;
+    width: 1px;
+    height: 1px;
+  }
+
+  /* ---- The two files, carried in from outside the browser ---- */
+
+  .cum-drag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 30;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform;
+  }
+
+  .cum-drag[data-show] {
+    opacity: 1;
+    transition: opacity 0.18s ease-out;
+  }
+
+  .cum-drag[data-dropped] {
+    opacity: 0;
+    transition: opacity 0.22s ease-in;
+  }
+
+  .cum-drag__card {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--ss-surface);
+    box-shadow: var(--ss-shadow-lift);
+    rotate: -2deg;
+    will-change: transform;
+  }
+
+  .cum-drag[data-dropped] .cum-drag__card {
+    scale: 0.6;
+    transition: scale 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .cum-drag__count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--cum-blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+  }
+}
+
+@keyframes cum-shimmer {
+  to { translate: 100% 0; }
+}

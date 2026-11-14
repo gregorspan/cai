@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-  { ignores: ['.next/**', 'node_modules/**', 'lib/db/migrations/**', 'next-env.d.ts', 'data/**'] },
+  { ignores: ['.next/**', 'node_modules/**', 'lib/db/migrations/**', 'next-env.d.ts', 'data/**', 'components/stageshow/kit/**'] }, // vendored stageshow kit
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
