@@ -24,9 +24,12 @@ export type ParsedIfcElement = {
    * model; thickness in metres. Empty when the element has no layer set.
    */
   materialLayers: ParsedMaterialLayer[];
+  /** Pset_*Common.ThermalTransmittance in W/(m²·K) as stated in the model (#59); null when absent */
+  thermalTransmittance?: number | null;
 };
 
-export type ParsedMaterialLayer = { materialName: string; thicknessM: number };
+/** thermalConductivity: W/(m·K) from IfcMaterialProperties (Pset_MaterialThermal) or IFC2x3 IfcThermalMaterialProperties; null when absent */
+export type ParsedMaterialLayer = { materialName: string; thicknessM: number; thermalConductivity?: number | null };
 
 export type ParsedStorey = { globalId: string; name: string | null; elevationM: number | null };
 
@@ -243,6 +246,7 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
     };
 
     const scale = lengthScale(api, modelID);
+    const conductivity = readThermalConductivity(api, modelID, line);
     /** Layers of an IfcMaterialLayerSetUsage or IfcMaterialLayerSet (null for other material kinds). */
     const layersOf = (id: number | null): ParsedMaterialLayer[] | null => {
       if (id === null) return null;
@@ -255,8 +259,9 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
         const l = line(lid);
         const t = val(l.LayerThickness);
         if (typeof t !== 'number' || !Number.isFinite(t)) return [];
-        const materialName = materialNamesOf(refId(l.Material))[0] ?? decodeIfcString(val(l.Name)) ?? '';
-        return [{ materialName, thicknessM: Math.round(t * scale * 1e9) / 1e9 }];
+        const materialId = refId(l.Material);
+        const materialName = materialNamesOf(materialId)[0] ?? decodeIfcString(val(l.Name)) ?? '';
+        return [{ materialName, thicknessM: Math.round(t * scale * 1e9) / 1e9, thermalConductivity: materialId === null ? null : (conductivity.get(materialId) ?? null) }];
       });
     };
 
@@ -279,6 +284,7 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
 
     // element expressID -> base quantities
     const quantities = new Map<number, { volume: number | null; area: number | null }>();
+    const uValues = new Map<number, number>();
     let hasBaseQuantities = false;
     for (const relId of ids(
       api.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYPROPERTIES)
@@ -287,6 +293,11 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
       const defId = refId(rel.RelatingPropertyDefinition);
       if (defId === null) continue;
       const def = line(defId);
+      if (def.type === WebIFC.IFCPROPERTYSET) {
+        const u = singleValue(def, 'ThermalTransmittance', line);
+        if (u !== null) for (const obj of rel.RelatedObjects ?? []) { const oid = refId(obj); if (oid !== null) uValues.set(oid, u); }
+        continue;
+      }
       if (def.type !== WebIFC.IFCELEMENTQUANTITY) continue;
       const qtoName = String(val(def.Name) ?? '');
       if (!/^Qto_.*BaseQuantities$/.test(qtoName)) continue;
@@ -328,7 +339,8 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
           areaM2: q?.area ?? null,
           storeyName: storeyById.get(storeyOf(id) ?? -1)?.name ?? null,
           storeyElevation: storeyById.get(storeyOf(id) ?? -1)?.elevationM ?? null,
-          materialLayers: layerSets.get(id) ?? []
+          materialLayers: layerSets.get(id) ?? [],
+          thermalTransmittance: uValues.get(id) ?? null
         });
       }
     }
@@ -355,6 +367,48 @@ export async function parseIfc(data: Uint8Array): Promise<ParsedIfc> {
   } finally {
     api.CloseModel(modelID);
   }
+}
+
+/** Positive finite number of an IfcPropertySingleValue called `name` in a property set, else null. */
+function singleValue(pset: any, name: string, line: (id: number) => any): number | null {
+  for (const ref of pset.HasProperties ?? pset.Properties ?? []) {
+    const id = refId(ref);
+    if (id === null) continue;
+    const p = line(id);
+    if (String(val(p.Name) ?? '') !== name) continue;
+    const v = val(p.NominalValue);
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+  }
+  return null;
+}
+
+/**
+ * Thermal conductivity per IfcMaterial expressID (#59): IFC4 IfcMaterialProperties
+ * (Pset_MaterialThermal.ThermalConductivity) and IFC2x3 IfcThermalMaterialProperties. Missing types
+ * in the model's schema are skipped; nothing is guessed.
+ */
+function readThermalConductivity(api: WebIFC.IfcAPI, modelID: number, line: (id: number) => any): Map<number, number> {
+  const out = new Map<number, number>();
+  const types = WebIFC as unknown as Record<string, number | undefined>;
+  const scan = (type: number | undefined, read: (p: any) => number | null) => {
+    if (type === undefined) return;
+    let found: number[] = [];
+    try { found = ids(api.GetLineIDsWithType(modelID, type)); } catch { return; }
+    for (const id of found) {
+      try {
+        const p = line(id);
+        const material = refId(p.Material);
+        const k = read(p);
+        if (material !== null && k !== null) out.set(material, k);
+      } catch { /* unreadable entity: ignore */ }
+    }
+  };
+  scan(types.IFCMATERIALPROPERTIES, (p) => singleValue(p, 'ThermalConductivity', line));
+  scan(types.IFCTHERMALMATERIALPROPERTIES, (p) => {
+    const v = val(p.ThermalConductivity);
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+  });
+  return out;
 }
 
 export type ModelMesh = {

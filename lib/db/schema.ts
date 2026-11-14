@@ -169,6 +169,8 @@ export const projects = pgTable(
     name: varchar('name', { length: 200 }).notNull(),
     buildingType: varchar('building_type', { length: 100 }),
     gfaM2: num('gfa_m2'),
+    /** Project-level sustainability inputs (#47, #57–#63): location, NZEB threshold, climate hazards, pathway. See lib/sustainability/inputs.ts */
+    sustainability: jsonb('sustainability'),
     createdBy: integer('created_by').references(() => users.id),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -191,6 +193,8 @@ export const variants = pgTable(
     status: varchar('status', { length: 20 }).$type<VariantStatus>().notNull().default('uploaded'),
     statusMessage: text('status_message'),
     ifcWarning: text('ifc_warning'),
+    /** Per-scenario sustainability inputs (#47, #57–#63). null = nothing entered. See lib/sustainability/inputs.ts */
+    sustainability: jsonb('sustainability'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('variants_project_idx').on(t.projectId)]
@@ -308,6 +312,10 @@ export const ifcElements = pgTable(
     storeyName: text('storey_name'),
     /** Storey elevation in metres */
     storeyElevation: num('storey_elevation'),
+    /** Pset_*Common.ThermalTransmittance (W/m²K) as stated in the model, if any (#59) */
+    thermalTransmittance: num('thermal_transmittance'),
+    /** Material layer set with thermal conductivity from IfcMaterialProperties, if any (#59) */
+    materialLayers: jsonb('material_layers').$type<{ materialName: string; thicknessM: number; thermalConductivity: number | null }[]>(),
     lineItemId: integer('line_item_id').references(() => lineItems.id, { onDelete: 'set null' }),
     linkMethod: varchar('link_method', { length: 20 }),
   },
