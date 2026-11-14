@@ -68,15 +68,21 @@ function SupplyForm({ issue, onDone }: { issue: Issue; onDone: () => void }) {
 
 function IssueRow({ issue, materialsHref, readOnly, onDone }: { issue: Issue; materialsHref: string; readOnly: boolean; onDone: () => void }) {
   const a = issue.advice;
+  // Jump straight to the affected row on the Materials tab when the issue is about one line.
+  const href = issue.scope.kind === 'line' ? `${materialsHref}#line-${issue.scope.lineItemId}` : materialsHref;
+  const fix = a.supply === 'layers' ? 'Split into layers' : a.supply === 'epd' ? 'Choose an EPD' : a.supply === 'confirm_match' ? 'Review match' : null;
   return (
     <li className="py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={PRIORITY_TONE[issue.priority]} title={issue.priorityReason}>{issue.priority}</Badge>
-        <span className="text-sm font-medium text-gray-900">{affected(issue)}</span>
-        <span className="text-xs text-gray-500">missing: {a.missing}</span>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="text-sm font-medium text-gray-900">{affected(issue)}</span>
+          <span className="ml-2 text-xs text-gray-500">missing: {a.missing}</span>
+          <div className="mt-0.5 text-xs text-gray-700">{issue.detail}. <ImpactText i={issue} /></div>
+        </div>
+        {!readOnly && fix && (
+          <Link href={href} className="shrink-0 rounded-full border px-3 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50">{fix} →</Link>
+        )}
       </div>
-      <div className="mt-1 text-xs text-gray-700">{issue.detail}</div>
-      <div className="mt-1 text-xs"><ImpactText i={issue} /></div>
       <details className="mt-1 text-xs text-gray-700">
         <summary className="cursor-pointer text-gray-500">Why it matters and where to get it</summary>
         <dl className="mt-1 grid gap-x-3 gap-y-0.5 sm:grid-cols-[8rem_1fr]">
@@ -87,11 +93,6 @@ function IssueRow({ issue, materialsHref, readOnly, onDone }: { issue: Issue; ma
           {issue.impact.kind === 'range' && (<><dt className="text-gray-500">Reference</dt><dd>{issue.impact.reference}</dd></>)}
         </dl>
       </details>
-      {!readOnly && (a.supply === 'epd' || a.supply === 'confirm_match' || a.supply === 'layers') && (
-        <Link href={materialsHref} className="mt-1 inline-block text-xs text-blue-700 hover:underline">
-          {a.supply === 'layers' ? 'Split into layers on the Materials tab →' : a.supply === 'epd' ? 'Choose or upload an EPD on the Materials tab →' : 'Confirm or change the match on the Materials tab →'}
-        </Link>
-      )}
       {!readOnly && a.supply === 'source_file' && <div className="mt-1 text-xs text-gray-500">Fix this in the source file and upload a new version.</div>}
       {a.supply === 'long_term' && <div className="mt-1 text-xs text-gray-500">Supplied in the long-term assessment.</div>}
       {!readOnly && <SupplyForm issue={issue} onDone={onDone} />}
@@ -106,7 +107,7 @@ export function CompletenessIssues({ assessment, variantId, materialsHref, readO
   const [explaining, setExplaining] = useState(false);
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showLow, setShowLow] = useState(false);
+  const [shown, setShown] = useState<Record<Priority, boolean>>({ high: true, medium: false, low: false });
 
   async function explain() {
     setExplaining(true);
@@ -127,10 +128,10 @@ export function CompletenessIssues({ assessment, variantId, materialsHref, readO
         <section className="rounded-xl border bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-medium text-gray-900">Explain in plain language</h2>
-              <p className="text-xs text-gray-500">Gemini explains the issues below and suggests next steps. It does not supply values: an answer containing numbers that are not in the data is discarded.</p>
+              <h2 className="font-medium text-gray-900">Not sure where to start?</h2>
+              <p className="text-xs text-gray-500" title="Gemini explains the issues and suggests next steps. It does not supply values: an answer containing numbers that are not in the data is discarded.">Get a plain-language summary and the next steps, in order.</p>
             </div>
-            <button onClick={explain} disabled={explaining} className="rounded-full border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50">{explaining ? 'Explaining…' : 'Explain'}</button>
+            <button onClick={explain} disabled={explaining} className="rounded-full border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50">{explaining ? 'Explaining…' : 'Explain the gaps'}</button>
           </div>
           {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
           {explanation && (
@@ -152,14 +153,14 @@ export function CompletenessIssues({ assessment, variantId, materialsHref, readO
       {groups.map((p) => {
         const list = assessment.issues.filter((i) => i.priority === p);
         if (!list.length) return null;
-        const collapsed = p === 'low' && !showLow;
+        const collapsed = !shown[p];
         return (
           <section key={p} className="rounded-xl border bg-white p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-medium text-gray-900">
-                <Badge tone={PRIORITY_TONE[p]}>{p}</Badge> <span className="ml-1">{list.length} issue{list.length === 1 ? '' : 's'}</span>
+                <Badge tone={PRIORITY_TONE[p]}>{p === 'high' ? 'Important' : p === 'medium' ? 'Medium' : 'Minor'}</Badge> <span className="ml-1">{list.length} issue{list.length === 1 ? '' : 's'}</span>
               </h2>
-              {p === 'low' && <button onClick={() => setShowLow(!showLow)} className="text-xs text-blue-700 hover:underline">{showLow ? 'Hide' : 'Show'}</button>}
+              <button onClick={() => setShown((x) => ({ ...x, [p]: !x[p] }))} className="text-xs text-blue-700 hover:underline">{collapsed ? 'Show' : 'Hide'}</button>
             </div>
             <p className="text-xs text-gray-500">{PRIORITY_HELP[p]}</p>
             {!collapsed && (

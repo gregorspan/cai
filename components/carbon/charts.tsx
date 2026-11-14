@@ -2,6 +2,7 @@
 
 import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, ErrorBar } from 'recharts';
 import { AXIS_TEXT, GRID, MUTED, SERIES, SINGLE } from './palette';
+import { rangeKey } from './range-key';
 
 const kg = (v: number) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} t`;
 const tooltipStyle = { borderRadius: 8, border: '1px solid #e5e5e5', fontSize: 12 };
@@ -70,9 +71,6 @@ export function ModuleChart({ data, showBiogenic }: { data: ModuleDatum[]; showB
 }
 
 export type ComparisonDatum = { group: string } & Record<string, number | string | [number, number]>;
-
-/** Key of the error-bar field for a variant: [below, above] offsets from the bar value (P5–P95). */
-export const rangeKey = (variant: string) => `${variant}__p5p95`;
 
 /**
  * Variants side by side: grouped bars per stage group, one fixed hue per variant.

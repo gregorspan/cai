@@ -4,7 +4,8 @@ import { STAGE_GROUPS } from '@/lib/calc/engine';
 import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, projectView } from '@/lib/views';
 import { ComparisonChart } from '@/components/carbon/charts';
-import { Banner, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { Badge, Details, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { BadgeCheck, ChevronRight, LineChart, Plus } from 'lucide-react';
 import { Intro, Term } from '@/components/carbon/term';
 import { AddVariantForm } from './add-variant-form';
 import { MatchRunner } from './match-runner';
@@ -45,99 +46,83 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const completenessWarnings = compareCompleteness(ready.filter((v) => v.completeness).map((v) => ({ id: v.id, name: v.name, summary: v.completeness! })));
   const pending = variants.filter((v) => v.status !== 'ready').map((v) => ({ id: v.id, name: v.name, status: v.status, statusMessage: v.statusMessage }));
 
+  const highGaps = (v: (typeof variants)[number]) => v.completeness?.byPriority.high ?? 0;
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 space-y-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
       <div>
         <Link href="/projects" className="text-sm text-gray-500 hover:underline">← Projects</Link>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">{project.name}</h1>
-            <p className="text-sm text-gray-600">{project.buildingType ?? 'Building'} · <Term k="gfa" /> {project.gfaM2 ? `${project.gfaM2} m²` : 'not set (per m² values hidden)'}</p>
+            <p className="text-sm text-gray-500">{project.buildingType ?? 'Building'}{project.gfaM2 ? '' : ' · set the floor area to see values per m²'}</p>
           </div>
           <ProjectSettings projectId={project.id} gfa={project.gfaM2} />
         </div>
       </div>
 
-      <Intro>
-        {variants.length === 0 ? (
-          <>Add your first <Term k="variant">variant</Term> below: drop the <Term k="boq">bill of quantities</Term> and, optionally, the <Term k="ifc">IFC model</Term>, or press &ldquo;Try with sample files&rdquo;.</>
-        ) : ready.length < 2 ? (
-          <>Open a variant to see its results. Add another variant (e.g. the same building in timber instead of concrete) to compare them here.</>
-        ) : (
-          <>Lower is better. The table compares every design option of this building; open a variant to see where its carbon comes from and how to reduce it.</>
-        )}
-      </Intro>
-
-      {variants.length === 0 && <AddVariantForm projectId={project.id} remaining={ent.maxVariants} />}
+      {variants.length === 0 && (
+        <>
+          <Intro>
+            Add your first <Term k="variant">variant</Term>: drop the <Term k="boq">bill of quantities</Term> and, optionally, the <Term k="ifc">IFC model</Term>, or press &ldquo;Try with sample files&rdquo;.
+          </Intro>
+          <AddVariantForm projectId={project.id} remaining={ent.maxVariants} />
+        </>
+      )}
 
       {pending.length > 0 && <MatchRunner variants={pending} />}
 
-      <RecommendationCard rec={rec} projectId={project.id} optimizer={ent.optimizer} hasGfa={!!project.gfaM2} />
+      <RecommendationCard rec={rec} projectId={project.id} optimizer={ent.optimizer} hasGfa={!!project.gfaM2} warnings={completenessWarnings.map((w) => w.text)} />
 
-      {completenessWarnings.length > 0 && (
-        <Banner tone={completenessWarnings.some((w) => w.severity === 'high') ? 'amber' : 'blue'}>
-          <b>Can the comparison be trusted?</b>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {completenessWarnings.map((w, i) => <li key={i}>{w.text}</li>)}
-          </ul>
-          <p className="mt-1 text-xs">Open a variant&apos;s Missing data tab to see what is missing and how to resolve it.</p>
-        </Banner>
-      )}
-
-      <section>
-        <h2 className="text-lg font-medium text-gray-900">Variants</h2>
-        <div className="mt-3 overflow-x-auto rounded-xl border bg-white">
-          <table className="min-w-full divide-y">
-            <thead className="bg-gray-50">
-              <tr>
-                <Th>Variant</Th><Th>Status</Th>
-                <Th className="text-right"><Term k="a1a3" /> (t <Term k="co2e" align="right" />)</Th>
-                {ent.allStages && <Th className="text-right"><Term k="ac" align="right" /> (t)</Th>}
-                <Th className="text-right">kg CO₂e per m² <Term k="gfa" align="right">(A1–A3)</Term></Th>
-                <Th className="text-right"><Term k="hotspot" align="right">Hotspots</Term></Th>
-                <Th className="text-right"><Term k="coverage" align="right" /></Th>
-                <Th className="text-right">Data gaps</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {variants.length === 0 && (
-                <tr><Td colSpan={8} className="text-center text-gray-500">No variants yet. Upload a bill of quantities and IFC model below.</Td></tr>
-              )}
-              {variants.map((v) => (
-                <tr key={v.id}>
-                  <Td>
-                    <Link href={`/projects/${project.id}/variants/${v.id}`} className="font-medium text-gray-900 hover:underline">{v.name}</Link>
-                    <div className="text-xs text-gray-500">{v.boqFilename}{v.ifcFilename ? ` + ${v.ifcFilename}` : ''}</div>
-                  </Td>
-                  <Td><StatusChip status={v.status} /></Td>
-                  <Td className="text-right tabular-nums">{fmtT(v.result?.totals['A1-A3'])}</Td>
-                  {ent.allStages && <Td className="text-right tabular-nums">{fmtT(v.result?.totals['A-C_declared'])}</Td>}
-                  <Td className="text-right tabular-nums">{fmtKg(v.result?.totals.perM2A1A3, 1)}</Td>
-                  <Td className="text-right tabular-nums">{v.result ? v.result.hotspots.length : '–'}</Td>
-                  <Td className="text-right tabular-nums" >
-                    {v.result ? `${v.result.coverage.pctIncluded.toFixed(0)}% (${v.result.coverage.linesIncluded}/${v.result.coverage.linesTotal})` : '–'}
-                  </Td>
-                  <Td className="text-right text-xs">
-                    {v.completeness ? (
-                      <Link href={`/projects/${project.id}/variants/${v.id}?tab=completeness`} className="hover:underline" title="High / medium / low priority issues">
-                        <span className="text-red-700">{v.completeness.byPriority.high} high</span> · {v.completeness.byPriority.medium} med · {v.completeness.byPriority.low} low
-                      </Link>
-                    ) : '–'}
-                  </Td>
+      {variants.length > 0 && (
+        <section>
+          <h2 className="text-lg font-medium text-gray-900">Variants</h2>
+          <div className="mt-3 overflow-x-auto rounded-xl border bg-white">
+            <table className="min-w-full divide-y">
+              <thead className="bg-gray-50">
+                <tr>
+                  <Th>Variant</Th>
+                  <Th className="text-right"><Term k="a1a3" align="right" /> t <Term k="co2e" align="right" /></Th>
+                  {ent.allStages && <Th className="text-right"><Term k="ac" align="right" /> t</Th>}
+                  {project.gfaM2 ? <Th className="text-right">kg / m²</Th> : null}
+                  <Th className="text-right"><Term k="coverage" align="right" /></Th>
+                  <Th className="text-right">Data gaps</Th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-gray-500">t CO₂e = tonnes of CO₂ equivalent; lower is better. Coverage = share of bill-of-quantities lines included in the total (below 100 % means some materials still need an EPD; open the variant to see why). Module D is reported separately and never added. {includeBiogenic ? 'Values are GWP-total (biogenic carbon included).' : 'Biogenic carbon is excluded (GWP-fossil + GWP-luluc) where the EPD declares the split; other lines use GWP-total.'}</p>
-      </section>
+              </thead>
+              <tbody className="divide-y">
+                {variants.map((v) => (
+                  <tr key={v.id} className="hover:bg-gray-50">
+                    <Td>
+                      <Link href={`/projects/${project.id}/variants/${v.id}`} className="font-medium text-gray-900 hover:underline">{v.name}</Link>
+                      {v.status !== 'ready' && <span className="ml-2"><StatusChip status={v.status} /></span>}
+                    </Td>
+                    <Td className="text-right tabular-nums">{fmtT(v.result?.totals['A1-A3'])}</Td>
+                    {ent.allStages && <Td className="text-right tabular-nums">{fmtT(v.result?.totals['A-C_declared'])}</Td>}
+                    {project.gfaM2 ? <Td className="text-right tabular-nums">{fmtKg(v.result?.totals.perM2A1A3, 0)}</Td> : null}
+                    <Td className="text-right tabular-nums">{v.result ? `${v.result.coverage.pctIncluded.toFixed(0)}%` : '–'}</Td>
+                    <Td className="text-right">
+                      {v.completeness ? (
+                        <Link href={`/projects/${project.id}/variants/${v.id}?tab=completeness`} className="hover:underline">
+                          {highGaps(v) > 0 ? <Badge tone="red">{highGaps(v)} important</Badge> : <Badge tone="green">none important</Badge>}
+                        </Link>
+                      ) : '–'}
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Tonnes of CO₂ equivalent, lower is better. Coverage = share of material lines that are counted.</p>
+        </section>
+      )}
 
       {ready.length >= 1 && (
         <section className="rounded-xl border bg-white p-4">
-          <h2 className="text-lg font-medium text-gray-900">Comparison by <Term k="stages">life-cycle stage</Term></h2>
-          <p className="text-xs text-gray-500">Each group of bars is one phase of the building&apos;s life; each colour is one variant. Shorter bars mean less carbon.</p>
-          <div className="mt-2"><BiogenicToggle on={includeBiogenic} /></div>
-          {!ent.allStages && <Banner tone="blue">Free plan: only A1–A3 is shown. Studio shows A4–C4 and D.</Banner>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-medium text-gray-900">By <Term k="stages">life-cycle stage</Term></h2>
+            <BiogenicToggle on={includeBiogenic} />
+          </div>
+          {!ent.allStages && <p className="mt-1 text-xs text-gray-500">Free plan: only A1–A3 is shown. Studio shows A4–C4 and D.</p>}
           <Suspense fallback={<ComparisonChart data={chartData} variants={ready.map((v) => v.name)} />}>
             <UncertaintyComparison variants={ready.map((v) => ({ id: v.id, name: v.name, lines: v.lines!, quantitySources: v.quantitySources }))} groups={groups} allStages={ent.allStages} />
           </Suspense>
@@ -145,29 +130,43 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
-      {ready.length >= 2 && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
-          <div>
-            <h2 className="text-lg font-medium text-gray-900">Whole-life carbon over time</h2>
-            <p className="text-sm text-gray-600">Add each variant&apos;s annual energy use and replacements to see which one is lower after 20, 30 or 50 years, and when it breaks even.</p>
-          </div>
-          <Link href={`/projects/${project.id}/whole-life`} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
-            Compare over time
-          </Link>
-        </section>
+      {variants.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {ready.length >= 2 && (
+            <NextStep
+              href={`/projects/${project.id}/whole-life`}
+              icon={<LineChart className="h-5 w-5" />}
+              title="Whole-life carbon over time"
+              text="Add energy use and replacements to see which variant is lower after 30 or 50 years."
+            />
+          )}
+          <NextStep
+            href={`/projects/${project.id}/certification`}
+            icon={<BadgeCheck className="h-5 w-5" />}
+            title="Certification readiness"
+            text="LEED v5 and BREEAM: which credits your data already supports and what is still open."
+          />
+        </div>
       )}
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
-        <div>
-          <h2 className="text-lg font-medium text-gray-900">Certification readiness (LEED v5)</h2>
-          <p className="text-sm text-gray-600">See which LEED criteria your data supports, which prerequisites are open, and what to do next. Embodied carbon is assessed from this project&apos;s calculations.</p>
-        </div>
-        <Link href={`/projects/${project.id}/certification`} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
-          Open certification
-        </Link>
-      </section>
-
-      {variants.length > 0 && <AddVariantForm projectId={project.id} remaining={ent.maxVariants - variants.length} />}
+      {variants.length > 0 && (
+        <Details summary={<span className="flex items-center gap-2"><Plus className="h-4 w-4" /> Add a variant</span>}>
+          <AddVariantForm projectId={project.id} remaining={ent.maxVariants - variants.length} bare />
+        </Details>
+      )}
     </main>
+  );
+}
+
+function NextStep({ href, icon, title, text }: { href: string; icon: React.ReactNode; title: string; text: string }) {
+  return (
+    <Link href={href} className="group flex items-start gap-3 rounded-xl border bg-white p-4 hover:border-gray-400">
+      <span className="mt-0.5 text-[#1baf7a]">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-gray-900">{title}</span>
+        <span className="block text-sm text-gray-600">{text}</span>
+      </span>
+      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700" aria-hidden />
+    </Link>
   );
 }

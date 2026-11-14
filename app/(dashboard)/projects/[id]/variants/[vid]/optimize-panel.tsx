@@ -85,8 +85,7 @@ export function OptimizePanel({ variantId, projectId, ready }: { variantId: numb
   return (
     <section className="space-y-4">
       <p className="text-sm text-gray-600">
-        Choose how much you want to cut the product-stage carbon (A1–A3; transport A4 is added when both EPDs declare it). The app looks for materials that do the same job with less carbon
-        (e.g. a lower-carbon concrete of the same strength) for the biggest sources. Your variant is not changed: ticked swaps are saved as a new variant you can compare.
+        Pick a target and the app finds materials that do the same job with less carbon. Ticked swaps are saved as a new variant; this one stays unchanged.
       </p>
       <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4">
         <label htmlFor="target" className="text-sm font-medium">Cut A1–A3 by</label>

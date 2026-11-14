@@ -4,8 +4,9 @@ import type { EngineLine, StageGroupKey } from '@/lib/calc/engine';
 import { pairSentence, rangeOffsets, runMonteCarlo, type QuantitySources } from '@/lib/calc/montecarlo';
 import { UNCERTAINTY_COOKIE, uncertaintyFromCookie } from '@/lib/calc/uncertainty';
 import { fmtT } from '@/lib/format';
-import { ComparisonChart, rangeKey, type ComparisonDatum } from '@/components/carbon/charts';
-import { Td, Th } from '@/components/carbon/ui';
+import { ComparisonChart, type ComparisonDatum } from '@/components/carbon/charts';
+import { rangeKey } from '@/components/carbon/range-key';
+import { Details, Td, Th } from '@/components/carbon/ui';
 
 type Variant = { id: number; name: string; lines: EngineLine[]; quantitySources: QuantitySources | null };
 type Group = { key: StageGroupKey; label: string };
@@ -37,7 +38,9 @@ export async function UncertaintyComparison({ variants, groups, allStages }: { v
   return (
     <>
       <ComparisonChart data={chartData} variants={variants.map((v) => v.name)} withRanges />
-      <div className="mt-4 overflow-x-auto rounded-lg border">
+      <p className="text-xs text-gray-500">Shorter bars mean less carbon. The small error bars show the likely range (P5–P95).</p>
+      <Details summary="How certain is this? (Monte Carlo ranges)" className="mt-3 border-gray-200 shadow-none">
+      <div className="overflow-x-auto rounded-lg border">
         <table className="min-w-full divide-y text-sm">
           <thead className="bg-gray-50">
             <tr>
@@ -77,6 +80,7 @@ export async function UncertaintyComparison({ variants, groups, allStages }: { v
       <p className="mt-2 text-xs text-gray-500">
         Error bars and ranges: P5–P95 of {mc.runs.toLocaleString('en-US')} Monte Carlo runs (seed {mc.seed}). Each run varies quantities (±{pct(settings.quantity.ifc)} from IFC, ±{pct(settings.quantity.excel)} from Excel), EPD values (±{pct(settings.epd.product_specific)} product-specific, ±{pct(settings.epd.industry_average)} industry average, ±{pct(settings.epd.generic)} generic) and density/thickness (±{pct(settings.conversion)}) with triangular distributions; an EPD used by two variants gets the same draw in both. Bars show the calculated value. <Link href="/settings/uncertainty" className="text-blue-700 underline">Change the ranges</Link>.
       </p>
+      </Details>
     </>
   );
 }

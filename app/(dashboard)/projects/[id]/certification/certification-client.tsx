@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Badge, Banner, StatTile, Td, Th } from '@/components/carbon/ui';
+import { Badge, Banner, Details, StatTile, Td, Th } from '@/components/carbon/ui';
 import { cn } from '@/lib/utils';
 import type { ReadinessAssessment, ScenarioImpact } from '@/lib/certification/assessment';
 import type { CertificationAction } from '@/lib/certification/recommend';
@@ -166,7 +166,9 @@ export function CertificationDashboard(p: DashboardProps) {
           <StatTile label="Declared by the team" value={String(a.totals.declared)} hint="Claimed by users, not verified." />
           <StatTile label="Officially awarded" value={String(a.totals.official)} hint="Only from an official decision uploaded as evidence." />
         </div>
-        <PointsByState a={a} />
+        <Details summary="Points by state against the level thresholds">
+          <PointsByState a={a} />
+        </Details>
         <div className="grid gap-3 lg:grid-cols-3">
           <div className="rounded-xl border bg-white p-4 text-sm lg:col-span-2">
             <h2 className="font-medium text-gray-900">Forecast{f.target ? `: ${f.target.name}` : ''}</h2>
@@ -284,6 +286,9 @@ function Scorecard({ p, open, setOpen }: { p: DashboardProps; open: string | nul
       ),
     [a.results, fl]
   );
+  // With a filter on, show matches expanded; otherwise categories start collapsed to a one-line summary.
+  const filtered = shown.length < a.results.length;
+  const unresolved = new Set(a.forecast.unresolvedPrerequisites.map((x) => x.code));
   const sel = (key: keyof Filters, label: string, options: [string, string][]) => (
     <label className="text-xs text-gray-600">
       {label}
@@ -309,11 +314,16 @@ function Scorecard({ p, open, setOpen }: { p: DashboardProps; open: string | nul
         if (!rows.length) return null;
         const c = a.totals.byCategory.find((x) => x.code === cat.code);
         return (
-          <div key={cat.code} className="overflow-x-auto rounded-xl border bg-white">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
-              <h3 className="font-medium text-gray-900">{cat.name} <span className="text-xs text-gray-500">({cat.code})</span></h3>
-              <span className="text-xs text-gray-500">max {cat.maxPoints ?? '?'} · substantiated {c?.substantiated ?? 0} · potential {c?.potential ?? 0} · declared {c?.declared ?? 0}</span>
-            </div>
+          <details key={cat.code} open={filtered || rows.some((r) => r.criterion.code === open)} className="group overflow-x-auto rounded-xl border bg-white">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <span className="text-gray-400 transition-transform group-open:rotate-90" aria-hidden>›</span>
+                <span className="font-medium text-gray-900">{cat.name}</span>
+                <span className="text-xs text-gray-500">{rows.length} criteria</span>
+                {rows.some((r) => unresolved.has(r.criterion.code)) && <span className="text-xs text-red-700">open prerequisites</span>}
+              </span>
+              <span className="text-xs tabular-nums text-gray-500">{c?.substantiated ?? 0} substantiated · {c?.potential ?? 0} potential of {cat.maxPoints ?? '?'} pts</span>
+            </summary>
             <table className="mt-2 min-w-full divide-y">
               <thead className="bg-gray-50"><tr><Th>Code</Th><Th>Criterion</Th><Th className="text-right">Max</Th><Th>Status</Th><Th className="text-right">Subst.</Th><Th className="text-right">Potential</Th><Th className="text-right">Declared</Th><Th>Missing</Th></tr></thead>
               <tbody className="divide-y">
@@ -322,7 +332,7 @@ function Scorecard({ p, open, setOpen }: { p: DashboardProps; open: string | nul
                 ))}
               </tbody>
             </table>
-          </div>
+          </details>
         );
       })}
     </section>

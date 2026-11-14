@@ -121,7 +121,7 @@ export function ModelViewer({ variantId, elements, allStages, includeBiogenic, n
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setError('Your browser cannot show 3D graphics (WebGL is turned off or not supported). The element list on the right and the IFC elements tab still work.');
+      setError('Your browser cannot show 3D graphics (WebGL is turned off or not supported). The element list on the right and the IFC element list below still work.');
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));

@@ -5,7 +5,8 @@ import { moduleChartData, pageTeam, stageGroupData, storeyChartData, variantView
 import { ModuleChart, StageGroupChart, StoreyChart } from '@/components/carbon/charts';
 import { BiogenicToggle } from '@/components/carbon/biogenic-toggle';
 import { getIncludeBiogenic } from '@/lib/prefs';
-import { Banner, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { Banner, BarList, Details, Locked, StatTile, StatusChip, Td, Th } from '@/components/carbon/ui';
+import { Download, TriangleAlert } from 'lucide-react';
 import { Provenance, type ProvenanceInfo, type ResultStampInfo } from '@/components/carbon/provenance';
 import { a1a3Provenance, withQuantitySource } from '@/components/carbon/provenance-data';
 import { MaterialsTable, type MaterialLayerRow, type MaterialRow } from './materials-table';
@@ -26,13 +27,12 @@ export const dynamic = 'force-dynamic';
 
 const TABS = [
   ['overview', 'Overview', 'How much carbon this design causes and where it comes from.'],
-  ['model', '3D', 'The building in 3D, coloured by how much carbon each element causes (a heatmap). Click an element to see its ledger entry.'],
-  ['materials', 'Materials', 'Each material line, the EPD (verified product data) matched to it, and its carbon. Check and correct matches here.'],
-  ['completeness', 'Missing data', 'Missing, incomplete or unreliable data, ranked by how much it could change the GWP, with where to get it.'],
-  ['ifc', 'IFC elements', 'The building elements (walls, slabs, windows…) from the 3D model and the material lines they link to.'],
-  ['optimize', 'Optimize', 'Let the app suggest lower-carbon alternatives for the biggest sources.'],
-  ['receipt', 'Receipt', 'Create a file that proves how every number was calculated, so others can check it.'],
-  ['assistant', 'Ask', 'Ask questions about this variant; every number in an answer links to its line item or EPD.'],
+  ['materials', 'Materials', 'Every material line with its matched EPD (verified product data). Check and correct matches here.'],
+  ['completeness', 'Missing data', 'What is missing or unreliable, ranked by how much it could change the result.'],
+  ['optimize', 'Reduce', 'Lower-carbon alternatives for the biggest sources.'],
+  ['model', '3D', 'The building in 3D, coloured by carbon. Click an element to see where its number comes from.'],
+  ['assistant', 'Ask', 'Ask questions about this variant; every number in an answer links to its source.'],
+  ['receipt', 'Receipt', 'A file that proves how every number was calculated, so others can check it.'],
 ] as const;
 
 type LedgerEntry = { stage: string; kgCo2e: number; methodVersion: string; calcVersion: string; createdAt: Date; epdVersion: Date | null; isCurrent: boolean };
@@ -61,7 +61,8 @@ export default async function VariantPage({
 }) {
   const { id, vid } = await params;
   const sp = await searchParams;
-  const tab = sp.tab ?? 'overview';
+  // The IFC element list now lives under the 3D tab; keep old ?tab=ifc links working.
+  const tab = sp.tab === 'ifc' ? 'model' : (sp.tab ?? 'overview');
   const { teamId, ent } = await pageTeam();
   const includeBiogenic = await getIncludeBiogenic();
   const v = await variantView(teamId, Number(id), Number(vid), ent.allStages, sp.v ? Number(sp.v) : null, includeBiogenic);
@@ -140,8 +141,6 @@ export default async function VariantPage({
 
   const tabInfo = TABS.find(([key]) => key === tab)?.[2];
   const total = result.totals['A1-A3'];
-  const top = result.hotspots[0];
-  const topShare = top && total ? ((top.a1a3 ?? 0) / total) * 100 : null;
 
   // Per-element carbon for the 3D heatmap (#9): counted lines split over their elements (lib/heatmap).
   const heat = tab === 'model' && v.isLatest ? attributeToElements(result.lines, v.data.lineRows, v.ifcElements) : null;
@@ -152,46 +151,48 @@ export default async function VariantPage({
     <main className="mx-auto w-full max-w-7xl px-4 py-8 space-y-6">
       <div>
         <Link href={`/projects/${project.id}`} className="text-sm text-gray-500 hover:underline">← {project.name}</Link>
-        <div className="mt-1 flex items-center gap-3">
-          <h1 className="text-2xl font-semibold text-gray-900">{variant.name}</h1>
-          <StatusChip status={variant.status} />
-        </div>
-        <p className="text-xs text-gray-500">
-          {v.version ? v.version.sourceFileName : `${variant.boqFilename}${variant.ifcFilename ? ` + ${variant.ifcFilename}` : ''}`} · calc {result.calcVersion}
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          {v.versions.length > 0 && <span className="text-gray-500">Model version:</span>}
-          {[...v.versions].reverse().map((ver) => {
-            const current = ver.id === v.version?.id;
-            const href = ver.versionNumber === latestNumber ? `${base}?tab=${tab}` : `${base}?tab=${tab}&v=${ver.versionNumber}`;
-            return (
-              <Link
-                key={ver.id}
-                href={href}
-                title={[`Imported ${ver.createdAt.toISOString().slice(0, 16).replace('T', ' ')}`, ver.sourceFileName, ver.note].filter(Boolean).join('\n')}
-                className={cn('rounded-full border px-2 py-0.5', current ? 'border-gray-900 bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-50')}
-              >
-                v{ver.versionNumber}{ver.versionNumber === latestNumber ? ' (latest)' : ''}
-              </Link>
-            );
-          })}
-          {v.isLatest && <NewVersionForm variantId={variant.id} projectId={project.id} />}
-        </div>
-        {v.isLatest && variant.status === 'ready' && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-gray-500" title="Life-cycle GWP report structured along EN 15978 and Level(s) indicator 1.2: modules A1–A3, A4–A5, B, C and D, per m², per storey, biogenic carbon, uncertainty range, EPD sources and the receipt hash.">
-              EPBD-style report:
-            </span>
-            {ent.reportExport ? (
-              <>
-                <a href={`/api/variants/${variant.id}/report?format=pdf`} download className="rounded-full border px-2 py-0.5 text-gray-700 hover:bg-gray-50">Download PDF</a>
-                <a href={`/api/variants/${variant.id}/report?format=xlsx`} download className="rounded-full border px-2 py-0.5 text-gray-700 hover:bg-gray-50">Download XLSX</a>
-              </>
-            ) : (
-              <Link href="/pricing" className="rounded-full border border-dashed px-2 py-0.5 text-gray-500 hover:bg-gray-50">🔒 PDF and XLSX export with Studio</Link>
-            )}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h1
+              className="text-2xl font-semibold text-gray-900"
+              title={`${v.version ? v.version.sourceFileName : `${variant.boqFilename}${variant.ifcFilename ? ` + ${variant.ifcFilename}` : ''}`} · calc ${result.calcVersion}`}
+            >
+              {variant.name}
+            </h1>
+            {variant.status !== 'ready' && <StatusChip status={variant.status} />}
           </div>
-        )}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {v.versions.length > 1 &&
+              [...v.versions].reverse().map((ver) => {
+                const current = ver.id === v.version?.id;
+                const href = ver.versionNumber === latestNumber ? `${base}?tab=${tab}` : `${base}?tab=${tab}&v=${ver.versionNumber}`;
+                return (
+                  <Link
+                    key={ver.id}
+                    href={href}
+                    title={[`Imported ${ver.createdAt.toISOString().slice(0, 16).replace('T', ' ')}`, ver.sourceFileName, ver.note].filter(Boolean).join('\n')}
+                    className={cn('rounded-full border px-2 py-0.5', current ? 'border-gray-900 bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-50')}
+                  >
+                    v{ver.versionNumber}{ver.versionNumber === latestNumber ? ' (latest)' : ''}
+                  </Link>
+                );
+              })}
+            {v.isLatest && <NewVersionForm variantId={variant.id} projectId={project.id} />}
+            {v.isLatest && variant.status === 'ready' &&
+              (ent.reportExport ? (
+                <>
+                  <a href={`/api/variants/${variant.id}/report?format=pdf`} download title="EPBD-style report along EN 15978 and Level(s) 1.2" className="inline-flex h-8 items-center gap-1 rounded-md border bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50">
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </a>
+                  <a href={`/api/variants/${variant.id}/report?format=xlsx`} download title="EPBD-style report as a spreadsheet" className="inline-flex h-8 items-center gap-1 rounded-md border bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50">
+                    <Download className="h-3.5 w-3.5" /> XLSX
+                  </a>
+                </>
+              ) : (
+                <Link href="/pricing" className="rounded-md border border-dashed px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-50">🔒 Report export</Link>
+              ))}
+          </div>
+        </div>
       </div>
 
       {!v.isLatest && v.version && (
@@ -210,143 +211,123 @@ export default async function VariantPage({
         </Banner>
       )}
 
-      <nav className="flex gap-1 border-b">
+      <nav className="flex gap-1 overflow-x-auto border-b">
         {TABS.map(([key, label]) => (
-          <Link key={key} href={`${base}?tab=${key}${vq}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm', tab === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800')}>
+          <Link key={key} href={`${base}?tab=${key}${vq}`} className={cn('-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm', tab === key ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800')}>
             {label}
           </Link>
         ))}
       </nav>
-      {tabInfo && <p className="-mt-3 text-sm text-gray-600">{tabInfo}</p>}
+      {tabInfo && (
+        <div className="-mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-gray-600">{tabInfo}</p>
+          {tab === 'overview' && <BiogenicToggle on={includeBiogenic} />}
+        </div>
+      )}
 
       {tab === 'overview' && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-2">
-            <BiogenicToggle on={includeBiogenic} />
-            <span className="text-xs text-gray-500">
-              {includeBiogenic
-                ? 'Showing GWP-total (incl. biogenic carbon).'
-                : 'Showing GWP-fossil + GWP-luluc (biogenic carbon excluded) where the EPD declares the split.'}
-              {result.biogenic.linesWithoutSplit > 0 && <> {result.biogenic.linesWithoutSplit} counted lines: biogenic data not available, GWP-total used either way.</>}
-            </span>
-          </div>
-          {total !== null && total !== undefined && total > 0 && (
-            <div className="rounded-xl border bg-white p-4 text-sm text-gray-700">
-              <b className="text-gray-900">In short:</b> making the materials for this design releases about{' '}
-              <b className="text-gray-900">{fmtT(total)} tonnes of CO₂e</b>
-              {result.totals.perM2A1A3 ? <> ({fmtKg(result.totals.perM2A1A3, 0)} kg per m² of floor area)</> : null}.
-              {top && topShare !== null && <> The biggest single source is <b className="text-gray-900">{top.materialText}</b> ({topShare.toFixed(0)}% of the total).</>}
-              {result.coverage.linesIncluded < result.coverage.linesTotal && (
-                <> {result.coverage.linesTotal - result.coverage.linesIncluded} of {result.coverage.linesTotal} material lines are not counted yet, so the total is incomplete; see below.</>
-              )}
-              {!completeness.complete && (
-                <> This is <b className="text-gray-900">not a complete building total</b>: {completeness.incompleteReasons.join('; ')}.</>
-              )}
-            </div>
-          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint={`${includeBiogenic ? 'Making the materials (GWP-total)' : 'Making the materials (excl. biogenic)'}${completeness.complete ? '' : ' · partial, see completeness'}`} />
-            <StatTile label={<Term k="ac">A–C (declared stages)</Term>} value={ent.allStages ? fmtT(result.totals['A-C_declared']) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint={ent.allStages ? 'Whole life, as far as the EPDs declare it' : 'Studio plan'} />
-            <StatTile label={<>Per m² <Term k="gfa" /> (A1–A3)</>} value={fmtKg(result.totals.perM2A1A3, 1)} unit="kg CO₂e/m²" hint={project.gfaM2 ? `${project.gfaM2} m² floor area · for comparing buildings` : 'Set the floor area on the project'} />
-            <StatTile label={<Term k="d" align="right">Module D (separate)</Term>} value={ent.allStages ? fmtT(result.totals.D) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint="Recycling credits; never added to the total" />
+            <StatTile label={<>Product stage <Term k="a1a3" /></>} value={fmtT(result.totals['A1-A3'])} unit="t CO₂e" hint="Making the materials" />
+            <StatTile label={<Term k="ac">Whole life (A–C)</Term>} value={ent.allStages ? fmtT(result.totals['A-C_declared']) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint={ent.allStages ? 'As far as the EPDs declare it' : 'Studio plan'} />
+            <StatTile label={<>Per m² <Term k="gfa" /></>} value={fmtKg(result.totals.perM2A1A3, 0)} unit="kg CO₂e/m²" hint={project.gfaM2 ? `A1–A3 over ${project.gfaM2} m²` : 'Set the floor area on the project'} />
+            <StatTile label={<Term k="d" align="right">Module D</Term>} value={ent.allStages ? fmtT(result.totals.D) : '🔒'} unit={ent.allStages ? 't CO₂e' : undefined} hint="Recycling credits, never added" />
           </div>
 
-          <CompletenessSummaryPanel s={completeness} href={`${base}?tab=completeness${vq}`} />
-
-          {result.excluded.length > 0 && (
-            <Banner>
-              <b>{result.excluded.length} of {result.coverage.linesTotal} lines are excluded from the total.</b>{' '}
-              These materials have no reliable EPD yet, so their carbon is not counted. Confirm or change the match on the{' '}
-              <Link href={`${base}?tab=materials${vq}`} className="underline">Materials tab</Link>.
-              <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
-                {result.excluded.map((e) => (
-                  <li key={e.lineItemId}>row {e.rowIndex} · {e.materialText}: {e.reason}</li>
-                ))}
-              </ul>
-            </Banner>
+          {!completeness.complete && (
+            <Link
+              href={`${base}?tab=completeness${vq}`}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:border-amber-300"
+            >
+              <span className="flex items-start gap-2">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>
+                  <b>The total is incomplete.</b>{' '}
+                  {result.excluded.length > 0
+                    ? <>{result.excluded.length} of {result.coverage.linesTotal} material lines are not counted yet.</>
+                    : <>{completeness.incompleteReasons[0]}.</>}
+                  {completeness.byPriority.high > 0 && <> {completeness.byPriority.high} important gap{completeness.byPriority.high === 1 ? '' : 's'} to fix.</>}
+                </span>
+              </span>
+              <span className="whitespace-nowrap font-medium">Review missing data →</span>
+            </Link>
           )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-xl border bg-white p-4">
-              <h2 className="font-medium text-gray-900">By <Term k="stages">life-cycle stage</Term> group</h2>
-              <p className="text-xs text-gray-500">When in the building&apos;s life the carbon is released.</p>
+              <h2 className="font-medium text-gray-900">By <Term k="stages">life-cycle stage</Term></h2>
               <StageGroupChart data={stageGroupData(result).filter((d) => ent.allStages || d.key === 'product')} />
-              <p className="text-xs text-gray-500">
-                Coverage: {result.coverage.linesIncluded}/{result.coverage.linesTotal} lines.
-                {ent.allStages && <> Declared by every included line: {result.coverage.fullyDeclared.join(', ') || 'none'}. Partly declared: {result.coverage.partiallyDeclared.join(', ') || 'none'}. Undeclared stages are “not declared”, not zero.</>}
-              </p>
             </section>
             <section className="rounded-xl border bg-white p-4">
-              <h2 className="font-medium text-gray-900">By element type and material (A1–A3, t CO₂e)</h2>
-              <p className="text-xs text-gray-500">Left: which parts of the building (walls, slabs…). Right: which materials.</p>
-              <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
-                <table><tbody>{result.byElementType.map((b) => <tr key={b.key}><td className="py-0.5 text-gray-700">{b.key}</td><td className="text-right tabular-nums">{fmtT(b.a1a3)}</td></tr>)}</tbody></table>
-                <table><tbody>{result.byMaterial.map((b) => <tr key={b.key}><td className="py-0.5 text-gray-700">{b.key}</td><td className="text-right tabular-nums">{fmtT(b.a1a3)}</td></tr>)}</tbody></table>
-              </div>
+              <h2 className="font-medium text-gray-900">Biggest materials <span className="text-sm font-normal text-gray-500">(A1–A3)</span></h2>
+              <BarList rows={result.byMaterial.slice(0, 8).map((b) => ({ key: b.key, value: b.a1a3 ?? 0 }))} total={total ?? 0} />
             </section>
           </div>
 
-          <section className="rounded-xl border bg-white p-4">
-            <h2 className="font-medium text-gray-900">By module (A1–A3 … C4, D separate)</h2>
-            <p className="text-xs text-gray-500">
-              Every life-cycle module the EPDs declare. Module D (grey) is reported separately and never added to the total.
-              {includeBiogenic && ' The biogenic part has its own bar: carbon stored in timber shows as uptake in A1–A3 (below zero) and is released again in C3/C4, so wood does not look better than it is.'}
-            </p>
-            <ModuleChart data={moduleChartData(result, ent.allStages)} showBiogenic={includeBiogenic} />
-            {includeBiogenic && ent.allStages && (result.biogenic.uptakeA1A3 !== 0 || result.biogenic.releaseC3C4 !== 0) && (
-              <p className="text-xs text-gray-600">
-                Biogenic carbon: A1–A3 uptake {fmtT(result.biogenic.uptakeA1A3)} t, C3/C4 release {fmtT(result.biogenic.releaseC3C4)} t, net {fmtT(result.biogenic.uptakeA1A3 + result.biogenic.releaseC3C4)} t CO₂e.
-              </p>
-            )}
-          </section>
-
-          <section className="rounded-xl border bg-white p-4">
-            <h2 className="font-medium text-gray-900">By storey ({ent.allStages ? 'A–C, declared stages' : 'A1–A3'})</h2>
-            <p className="text-xs text-gray-500">
-              Where in the building the carbon sits. Each material line takes the storey of its IFC elements; a line whose elements span several storeys is split by element volume (area if a volume is missing).
-            </p>
-            {v.byStorey.length ? (
-              <>
-                {v.ifcElements.every((e) => e.storeyName === null) && (
-                  <p className="mt-2 text-xs text-amber-700">This model was imported before storeys were read, so all of it shows as “No storey in model”. Import the variant again to place carbon on storeys.</p>
-                )}
-                <StoreyChart {...storeyChartData(v.byStorey)} />
-                <table className="mt-2 text-sm">
-                  <tbody>
-                    {v.byStorey.map((r) => (
-                      <tr key={r.key}>
-                        <td className="py-0.5 pr-6 text-gray-700">{r.name}{r.elevation !== null && <span className="text-xs text-gray-500"> · {r.elevation} m</span>}</td>
-                        <td className="text-right tabular-nums">{fmtT(r.total)} t</td>
-                        <td className="pl-4 text-right text-xs text-gray-500">{r.lines} lines</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            ) : (
-              <p className="mt-2 text-sm text-gray-600">No IFC model with storeys is attached to this variant, so carbon cannot be placed on storeys.</p>
-            )}
-          </section>
-
           <section className="rounded-xl border bg-white">
-            <h2 className="px-4 pt-4 font-medium text-gray-900">Top 10 carbon <Term k="hotspot">hotspots</Term> (A1–A3)</h2>
-            <p className="px-4 text-xs text-gray-500">The lines that cause the most carbon; the best place to start reducing. Hover a kg value to see how it was calculated.</p>
-            <table className="mt-2 min-w-full divide-y">
-              <thead className="bg-gray-50"><tr><Th>#</Th><Th>Line</Th><Th><Term k="epd" /></Th><Th className="text-right">Quantity</Th><Th className="text-right">kg CO₂e</Th><Th className="text-right">Share</Th></tr></thead>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
+              <h2 className="font-medium text-gray-900">Top 5 <Term k="hotspot">hotspots</Term></h2>
+              <Link href={`${base}?tab=materials${vq}`} className="text-sm text-blue-700 hover:underline">All materials →</Link>
+            </div>
+            <p className="px-4 text-xs text-gray-500">The best place to start reducing. Hover a value to see how it was calculated.</p>
+            <div className="mt-2 overflow-x-auto">
+            <table className="min-w-full divide-y">
+              <thead className="bg-gray-50"><tr><Th>Material</Th><Th><Term k="epd" /></Th><Th className="text-right">Quantity</Th><Th className="text-right">kg CO₂e</Th><Th className="text-right">Share</Th></tr></thead>
               <tbody className="divide-y">
-                {result.hotspots.map((h, i) => (
+                {result.hotspots.slice(0, 5).map((h) => (
                   <tr key={h.lineItemId}>
-                    <Td>{i + 1}</Td>
-                    <Td><div className="font-medium">{h.materialText}</div><div className="text-xs text-gray-500">row {h.rowIndex} · {h.description}</div></Td>
-                    <Td className="text-xs">{h.epd?.sourceUrl ? <a href={h.epd.sourceUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{h.epd.productName}</a> : h.epd?.productName}</Td>
+                    <Td><div className="font-medium">{h.materialText}</div><div className="text-xs text-gray-500">{h.description}</div></Td>
+                    <Td className="max-w-xs truncate text-xs">{h.epd?.sourceUrl ? <a href={h.epd.sourceUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{h.epd.productName}</a> : h.epd?.productName}</Td>
                     <Td className="text-right tabular-nums">{fmtKg(h.quantity, 2)} {h.unit}</Td>
                     <Td className="text-right">{a1a3Provenance(h) ? <Provenance value={h.a1a3!} info={withQuantitySource(a1a3Provenance(h), v.data.lineRows.find((x) => x.id === h.lineItemId)?.source)!} /> : fmtKg(h.a1a3)}</Td>
-                    <Td className="text-right tabular-nums">{result.totals['A1-A3'] ? `${(((h.a1a3 ?? 0) / result.totals['A1-A3']) * 100).toFixed(1)}%` : '–'}</Td>
+                    <Td className="text-right tabular-nums">{total ? `${(((h.a1a3 ?? 0) / total) * 100).toFixed(0)}%` : '–'}</Td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
+
+          <Details summary="More breakdowns: by module, building part and storey">
+            <div className="space-y-8">
+              <div>
+                <h3 className="text-sm font-medium text-gray-900">By module (A1–A3 … C4, D separate)</h3>
+                <p className="text-xs text-gray-500">
+                  Module D (grey) is never added to the total.
+                  {includeBiogenic && ' Carbon stored in timber shows as uptake in A1–A3 (below zero) and is released again in C3/C4.'}
+                </p>
+                <ModuleChart data={moduleChartData(result, ent.allStages)} showBiogenic={includeBiogenic} />
+                {includeBiogenic && ent.allStages && (result.biogenic.uptakeA1A3 !== 0 || result.biogenic.releaseC3C4 !== 0) && (
+                  <p className="text-xs text-gray-600">
+                    Biogenic carbon: A1–A3 uptake {fmtT(result.biogenic.uptakeA1A3)} t, C3/C4 release {fmtT(result.biogenic.releaseC3C4)} t, net {fmtT(result.biogenic.uptakeA1A3 + result.biogenic.releaseC3C4)} t CO₂e.
+                  </p>
+                )}
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-gray-900">By building part (A1–A3)</h3>
+                <BarList rows={result.byElementType.map((b) => ({ key: b.key, value: b.a1a3 ?? 0 }))} total={total ?? 0} />
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-gray-900">By storey ({ent.allStages ? 'A–C' : 'A1–A3'})</h3>
+                {v.byStorey.length ? (
+                  <>
+                    {v.ifcElements.every((e) => e.storeyName === null) && (
+                      <p className="mt-1 text-xs text-amber-700">This model was imported before storeys were read. Import the variant again to place carbon on storeys.</p>
+                    )}
+                    <StoreyChart {...storeyChartData(v.byStorey)} />
+                  </>
+                ) : (
+                  <p className="mt-1 text-sm text-gray-600">No IFC model with storeys is attached to this variant.</p>
+                )}
+              </div>
+              <p className="text-xs text-gray-500">
+                {result.coverage.linesIncluded}/{result.coverage.linesTotal} lines counted.
+                {ent.allStages && <> Stages declared by every counted line: {result.coverage.fullyDeclared.join(', ') || 'none'}; partly declared: {result.coverage.partiallyDeclared.join(', ') || 'none'}. Undeclared stages are “not declared”, not zero.</>}
+                {' '}{includeBiogenic ? 'Values are GWP-total (biogenic carbon included).' : 'Biogenic carbon excluded where the EPD declares the split.'}
+                {result.biogenic.linesWithoutSplit > 0 && <> {result.biogenic.linesWithoutSplit} lines have no biogenic split and use GWP-total either way.</>}
+              </p>
+            </div>
+          </Details>
         </div>
       )}
 
@@ -361,20 +342,11 @@ export default async function VariantPage({
             includeBiogenic={includeBiogenic}
           />
         ) : (
-          <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed on the IFC elements tab.</p>
+          <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">The 3D model is kept for the latest version only. The IFC elements of this version are listed below.</p>
         ))}
-
-      {tab === 'completeness' && (
-        <div className="space-y-4">
-          <CompletenessSummaryPanel s={completeness} />
-          <CompletenessIssues assessment={assessment} variantId={variant.id} materialsHref={`${base}?tab=materials${vq}`} readOnly={!v.isLatest} />
-        </div>
-      )}
-
-      {tab === 'materials' && <MaterialsTable rows={rows} variantId={variant.id} readOnly={!v.isLatest} />}
-
-      {tab === 'ifc' && (
-        <section className="overflow-x-auto rounded-xl border bg-white">
+      {tab === 'model' && (
+        <Details summary={`IFC elements (${v.ifcElements.length})`}>
+          <div className="-mx-4 -my-4 overflow-x-auto">
           {v.ifcElements.length === 0 ? (
             <p className="p-6 text-sm text-gray-500">No IFC elements for this variant.</p>
           ) : (
@@ -396,8 +368,18 @@ export default async function VariantPage({
             </table>
           )}
           <p className="p-3 text-xs text-gray-500">Each element links to its line items by GlobalId (the bill of quantities lists one row per layer). Quantities used in the calculation come from the bill of quantities.</p>
-        </section>
+        </div>
+        </Details>
       )}
+
+      {tab === 'completeness' && (
+        <div className="space-y-4">
+          <CompletenessSummaryPanel s={completeness} />
+          <CompletenessIssues assessment={assessment} variantId={variant.id} materialsHref={`${base}?tab=materials${vq}`} readOnly={!v.isLatest} />
+        </div>
+      )}
+
+      {tab === 'materials' && <MaterialsTable rows={rows} variantId={variant.id} readOnly={!v.isLatest} />}
 
       {!v.isLatest && (tab === 'optimize' || tab === 'receipt' || tab === 'assistant') && (
         <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">Available for the latest version only.</p>
