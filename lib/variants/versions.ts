@@ -124,6 +124,8 @@ export function ifcElementRows(
       areaM2: el.areaM2,
       storeyName: el.storeyName,
       storeyElevation: el.storeyElevation,
+      thermalTransmittance: el.thermalTransmittance ?? null,
+      materialLayers: el.materialLayers.length ? el.materialLayers.map((l) => ({ materialName: l.materialName, thicknessM: l.thicknessM, thermalConductivity: l.thermalConductivity ?? null })) : null,
       lineItemId: link?.lineItemId ?? null,
       linkMethod: link?.method ?? null,
     };

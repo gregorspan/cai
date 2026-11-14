@@ -123,10 +123,12 @@ describe('layered IFC wall → layers (IfcMaterialLayerSetUsage)', () => {
     expect(wall.ifcType).toBe('IfcWall');
     expect(wall.areaM2).toBe(25.21);
     expect(wall.materialLayers).toEqual([
-      { materialName: 'Apneno-cementni omet', thicknessM: 0.015 },
-      { materialName: 'Opečni modularni blok', thicknessM: 0.17 },
-      { materialName: 'Apneno-cementni omet', thicknessM: 0.015 },
+      { materialName: 'Apneno-cementni omet', thicknessM: 0.015, thermalConductivity: null },
+      { materialName: 'Opečni modularni blok', thicknessM: 0.17, thermalConductivity: null },
+      { materialName: 'Apneno-cementni omet', thicknessM: 0.015, thermalConductivity: null },
     ]);
+    // The hackathon models state no thermal properties (#59): nothing is invented.
+    expect(wall.thermalTransmittance).toBeNull();
     const res = ifcElementLayers(wall);
     if (!res.ok) throw new Error(res.reason);
     expect(res.layers.map((l) => [l.layerIndex, l.materialText, l.quantity, l.unit, l.source, l.ifcElementGlobalId])).toEqual([
