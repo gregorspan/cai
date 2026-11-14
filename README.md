@@ -1,12 +1,53 @@
-# CarbonArchitect AI (team CAI)
+<div align="center">
+
+# 🌿 CarbonArchitect AI
+
+**Embodied carbon you can prove.**
+
+Upload a bill of quantities and an IFC model. Get the CO₂ of every material, compare designs, cut the carbon and share a receipt anyone can check.
+
+[**Open the app →**](https://app.utral.de) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [Run it locally](#setup) &nbsp;·&nbsp; [Team](#team)
+
+![Next.js 15](https://img.shields.io/badge/Next.js-15-000?logo=nextdotjs) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white) ![Postgres](https://img.shields.io/badge/Postgres-Neon-1baf7a?logo=postgresql&logoColor=white) ![Gemini](https://img.shields.io/badge/AI-Gemini-8e75ff?logo=googlegemini&logoColor=white) ![MCP](https://img.shields.io/badge/MCP-server-111827) ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ![CarbonArchitect AI](docs/images/hero.png)
 
-Embodied-carbon calculator for building variants. Upload a bill of quantities (xlsx) and an IFC model. The app matches every material to a real EPD, calculates GWP per life-cycle stage, compares variants (concrete vs brick vs timber), proposes lower-carbon material swaps and issues a signed **carbon receipt** that anyone can re-check on a public verifier page.
-
-Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), which provides auth, teams, Stripe billing and the dashboard layout.
+</div>
 
 > **Core rule:** the LLM (Google Gemini) only searches for and matches data. All arithmetic and unit conversion is plain, unit-tested TypeScript (`lib/calc/`), so the same input always gives the same number.
+
+## See it in action
+
+### From files to a decision
+
+<table>
+<tr>
+<td width="50%"><b>1 · Upload</b><br>Drop the bill of quantities and the IFC model. Every material is matched to a verified EPD.<br><br><img src="docs/demos/upload.gif" alt="Upload files and match EPDs"></td>
+<td width="50%"><b>2 · Compare</b><br>Concrete, brick or timber: see which design has the lowest embodied carbon.<br><br><img src="docs/demos/compare.gif" alt="Compare variants"></td>
+</tr>
+<tr>
+<td><b>3 · Cut the carbon</b><br>Lower-carbon swaps for the biggest sources, saved as a new version.<br><br><img src="docs/demos/optimize.gif" alt="Optimize with material swaps"></td>
+<td><b>4 · Prove it</b><br>A signed receipt traces every kg to its source. Anyone can verify it, no account needed.<br><br><img src="docs/demos/receipt.gif" alt="Signed carbon receipt"></td>
+</tr>
+<tr>
+<td colspan="2"><b>5 · Ask your AI assistant</b><br>Connect Claude, Cursor or any MCP client with a personal token. It reads your projects, compares variants and answers with your numbers.<br><br><img src="docs/demos/mcp.gif" alt="MCP connector" width="70%"></td>
+</tr>
+</table>
+
+### Sustainability beyond carbon
+
+<table>
+<tr>
+<td width="50%"><b>Certification readiness</b><br>Pick the LEED level you aim for and see the points you have and the ones still missing.<br><br><img src="docs/demos/certification.gif" alt="Certification readiness"></td>
+<td width="50%"><b>EU Taxonomy</b><br>Pre-check activity 7.1 and do-no-significant-harm, and see what data is still missing.<br><br><img src="docs/demos/taxonomy.gif" alt="EU Taxonomy pre-assessment"></td>
+</tr>
+<tr>
+<td><b>New European Bauhaus</b><br>Rate the design against the NEB Compass and log the decisions behind each rating.<br><br><img src="docs/demos/neb.gif" alt="New European Bauhaus"></td>
+<td><b>Level(s)</b><br>Life cycle carbon and the bill of materials come straight from the model. See what is missing for each indicator.<br><br><img src="docs/demos/levels.gif" alt="Level(s) indicators"></td>
+</tr>
+</table>
+
+Built on the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter), which provides auth, teams, Stripe billing and the dashboard layout.
 
 ## What it does
 
@@ -158,7 +199,7 @@ pnpm db:seed           # starter user test@test.com / admin123 and team
 pnpm seed:demo         # demo user, project "Stavba M" with all three variants, EPD matching
 ```
 
-`pnpm seed:demo` is idempotent: re-run it to resume matching. It creates `demo@carbonarchitect.local` / `demo1234`, imports the three variants from `data/hackathon/` and matches every material once against live Quarry. All fetched EPDs are stored in Postgres, so the demo also works when Quarry is offline. Options: `--gfa <m²>` sets the gross floor area, `--studio` puts the demo team on Studio without Stripe (local demos only). Exit code 3 means `GEMINI_API_KEY` is missing and matching was skipped.
+`pnpm seed:demo` is idempotent: re-run it to resume matching. It creates `demo@carbonarchitect.local` / `demo1234`, imports the three variants from `data/hackathon/` and matches every material once against live Quarry. All fetched EPDs are stored in Postgres, so the demo also works when Quarry is offline. It also fills the whole-life, certification (LEED v5, BREEAM) and sustainability pages with labelled demo inputs (`scripts/demo-extras.ts`), but only where nothing has been entered yet. Options: `--gfa <m²>` sets the gross floor area, `--studio` puts the demo team on Studio without Stripe (local demos only). Exit code 3 means `GEMINI_API_KEY` is missing and matching was skipped.
 
 ### 4. Run
 
@@ -300,6 +341,13 @@ Where the spec could not be followed literally (input format, Gemini instead of 
 ## Out of scope (later)
 
 B-stage scenarios, national limit-value checks, supplier price feeds, multi-language UI.
+
+## Team
+
+Team **CAI**, built for the AI Hackathon:
+
+- **Gregor Špan** · [@gregorspan](https://github.com/gregorspan)
+- **Tanej Buhin** · [@Tanejb](https://github.com/Tanejb)
 
 ## License
 
