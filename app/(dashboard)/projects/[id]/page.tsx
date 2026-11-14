@@ -157,6 +157,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+        <div>
+          <h2 className="text-lg font-medium text-gray-900">Certification readiness (LEED v5)</h2>
+          <p className="text-sm text-gray-600">See which LEED criteria your data supports, which prerequisites are open, and what to do next. Embodied carbon is assessed from this project&apos;s calculations.</p>
+        </div>
+        <Link href={`/projects/${project.id}/certification`} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
+          Open certification
+        </Link>
+      </section>
+
       {variants.length > 0 && <AddVariantForm projectId={project.id} remaining={ent.maxVariants - variants.length} />}
     </main>
   );

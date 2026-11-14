@@ -1,0 +1,1184 @@
+{
+  "rating_system": "LEED v5 BD+C: New Construction",
+  "edition": "LEED v5 BD+C Rating System, July 2026 Edition (reflects LEED addenda released 2026-07-31); points cross-checked against the official NC scorecard XLSX (resource last updated 2025-05-23), identical values",
+  "retrieved": "2026-11-14",
+  "total_points": 110,
+  "levels": [
+    {
+      "name": "Certified",
+      "min": 40,
+      "max": 49,
+      "source": "https://www.usgbc.org/leed"
+    },
+    {
+      "name": "Silver",
+      "min": 50,
+      "max": 59,
+      "source": "https://www.usgbc.org/leed"
+    },
+    {
+      "name": "Gold",
+      "min": 60,
+      "max": 79,
+      "source": "https://www.usgbc.org/leed"
+    },
+    {
+      "name": "Platinum",
+      "min": 80,
+      "max": null,
+      "source": "https://www.usgbc.org/leed"
+    }
+  ],
+  "level_requirements": [
+    {
+      "level": "Platinum",
+      "requirement": "EAc1 Electrification: 5 points required",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": true
+    },
+    {
+      "level": "Platinum",
+      "requirement": "EAc3 Enhanced Energy Efficiency: 8 points required",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": true
+    },
+    {
+      "level": "Platinum",
+      "requirement": "EAc4 Renewable Energy: 100% of site energy use from any combination of Tier 1, Tier 2 and Tier 3 renewable energy",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": true
+    },
+    {
+      "level": "Platinum",
+      "requirement": "MRc2 Reduce Embodied Carbon: 20% reduction in embodied carbon",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": true
+    },
+    {
+      "level": "Gold",
+      "requirement": "None found: Appendix I of the rating system lists Platinum requirements only",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": true
+    }
+  ],
+  "categories": [
+    {
+      "code": "IP",
+      "name": "Integrative Process, Planning and Assessments",
+      "max_points": 1,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "LT",
+      "name": "Location and Transportation",
+      "max_points": 15,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "SS",
+      "name": "Sustainable Sites",
+      "max_points": 11,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "WE",
+      "name": "Water Efficiency",
+      "max_points": 9,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "EA",
+      "name": "Energy and Atmosphere",
+      "max_points": 33,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "MR",
+      "name": "Materials and Resources",
+      "max_points": 18,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "EQ",
+      "name": "Indoor Environmental Quality",
+      "max_points": 13,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    },
+    {
+      "code": "PR",
+      "name": "Project Priorities",
+      "max_points": 10,
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf"
+    }
+  ],
+  "criteria": [
+    {
+      "code": "IPp1",
+      "name": "Climate Resilience Assessment",
+      "category_code": "IP",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Assess observed and projected natural and climate hazards affecting the project to inform design and reduce vulnerability.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "IPp2",
+      "name": "Human Impact Assessment",
+      "category_code": "IP",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Assess the social context (local community, workforce, supply chain) of the project to identify and address potential inequities.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "IPp3",
+      "name": "Carbon Assessment",
+      "category_code": "IP",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Assess long-term direct and indirect carbon emissions of the project, covering on-site combustion, grid electricity, refrigerants and embodied carbon.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "IPc1",
+      "name": "Integrative Design Process",
+      "category_code": "IP",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Integrative Design Process",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Early cross-disciplinary analysis and planning of system interrelationships addressing decarbonization, quality of life and ecology.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "LTc1",
+      "name": "Sensitive Land Protection",
+      "category_code": "LT",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Option 1. Previously Developed Sites",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Previously Undeveloped Sites",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "Locate the development footprint on previously developed land, or on undeveloped land that avoids defined sensitive land types.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "LTc2",
+      "name": "Equitable Development",
+      "category_code": "LT",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Priority Sites",
+          "points": 2,
+          "notes": "Path 1 Brownfield Remediation 2 OR Path 2 Historic Location 1"
+        },
+        {
+          "name": "Option 2. Housing and Jobs Proximity",
+          "points": 2,
+          "notes": "Path 1 Support Local Economy 1 OR Path 2 Location-Efficient Affordable Housing 2; AND/OR with Option 1"
+        },
+        {
+          "name": "Option 3. Equitable Construction",
+          "points": 2,
+          "notes": "Listed after an OR in the pathway table"
+        },
+        {
+          "name": "Option 4. Equitable Access to Resources (Schools only)",
+          "points": 2,
+          "notes": "Path 1 Public Use Spaces 1 AND/OR Path 2 Community Partnership 1"
+        },
+        {
+          "name": "Option 5. Sensitive Project Location (Data Centers, Warehouses and Distribution Centers only)",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Rewards locations and practices that support community vitality: priority sites (brownfield/historic), housing and jobs proximity, or equitable construction; schools and data centers/warehouses have extra options.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "LTc3",
+      "name": "Compact and Connected Development",
+      "category_code": "LT",
+      "type": "credit",
+      "max_points": 6,
+      "options": [
+        {
+          "name": "Option 1. Surrounding Density",
+          "points": 2,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Access to Transit",
+          "points": 4,
+          "notes": "Path 1 Public Transit Service 1-4 OR Path 2 Project-Sponsored Transit Service 1-2"
+        },
+        {
+          "name": "Option 3. Walkable Location",
+          "points": 3,
+          "notes": ""
+        },
+        {
+          "name": "Option 4. Connected Site (Schools only)",
+          "points": 2,
+          "notes": ""
+        },
+        {
+          "name": "Option 5. Pedestrian Access (Schools only)",
+          "points": 4,
+          "notes": ""
+        },
+        {
+          "name": "Option 6. Surrounding Development and Resources (Data Centers, Warehouses and Distribution Centers only)",
+          "points": 2,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Rewards sites with surrounding density, transit access and walkability; schools and data centers/warehouses have additional options.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "LTc4",
+      "name": "Transportation Demand Management",
+      "category_code": "LT",
+      "type": "credit",
+      "max_points": 4,
+      "options": [
+        {
+          "name": "Transportation Demand Management Assessment (required for all)",
+          "points": null,
+          "notes": ""
+        },
+        {
+          "name": "Option 1. Parking",
+          "points": 3,
+          "notes": "Path 1 Reduce Parking 1-3 AND/OR Path 2 Parking Fee 2"
+        },
+        {
+          "name": "Option 2. Active Travel Facilities",
+          "points": 3,
+          "notes": "Bicycle network and storage 1, shower and changing facilities 1, bicycle maintenance 1"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Requires a VMT and transport-emissions assessment, then rewards parking reduction/pricing and active travel facilities.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "LTc5",
+      "name": "Electric Vehicles",
+      "category_code": "LT",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Electric Vehicle Supply Equipment",
+          "points": 2,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Electric Vehicle Readiness",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Install EV supply equipment and/or provide EV-ready infrastructure.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSp1",
+      "name": "Minimize Site Disturbance",
+      "category_code": "SS",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Site assessment plus construction-phase limits to protect existing native vegetation, soils and habitat.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc1",
+      "name": "Biodiverse Habitat",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Preserve and Restore Habitat",
+          "points": 2,
+          "notes": "Path 1 Greenfield Sites 1 OR Path 2 Previously Disturbed Sites 1-2"
+        },
+        {
+          "name": "Option 2. Bird-Friendly Glass",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Preserve or restore habitat on greenfield or previously disturbed sites, and/or use bird-friendly glazing.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc2",
+      "name": "Accessible Outdoor Space",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Sufficient Outdoor Space Area AND Urban Outdoor Space AND Community Outdoor Space",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Provide sufficient outdoor open space that also includes urban and community outdoor space elements.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc3",
+      "name": "Rainwater Management",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 3,
+      "options": [
+        {
+          "name": "Option 1. Percentile of Rainfall Events",
+          "points": 3,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Natural Land Cover Conditions",
+          "points": 3,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "Manage on-site runoff to a rainfall-event percentile, or replicate natural land cover hydrology.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc4",
+      "name": "Enhanced Resilient Site Design",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Integrate Requirements for Two High-Priority Hazards",
+          "points": 2,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Integrate site design requirements that address two high-priority hazards.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc5",
+      "name": "Heat Island Reduction",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Nonroof and Roof",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Parking Under Cover",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Tree Equity",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Reduce heat island effects via nonroof/roof surfaces, covered parking and/or tree equity.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "SSc6",
+      "name": "Light Pollution Reduction",
+      "category_code": "SS",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Uplight AND Light Trespass AND Internally Illuminated Exterior Signage",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Control exterior uplight, light trespass and internally illuminated exterior signage.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "WEp1",
+      "name": "Water Metering and Reporting",
+      "category_code": "WE",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Meter building water use and report consumption data.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "WEp2",
+      "name": "Minimum Water Efficiency",
+      "category_code": "WE",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Meet minimum efficiency levels for plumbing fixtures and fittings.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "WEc1",
+      "name": "Water Metering and Leak Detection",
+      "category_code": "WE",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Option 1. Submeters",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Leak Detection Sensors",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "Install water submeters or leak detection sensors.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "WEc2",
+      "name": "Enhanced Water Efficiency",
+      "category_code": "WE",
+      "type": "credit",
+      "max_points": 8,
+      "options": [
+        {
+          "name": "Option 1. Whole-Project Water Use",
+          "points": 8,
+          "notes": "Alternative (OR) to Option 2"
+        },
+        {
+          "name": "Option 2. Fixture and Fittings-Calculated Reduction",
+          "points": 3,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Appliance and Process Water",
+          "points": 2,
+          "notes": ""
+        },
+        {
+          "name": "Option 4. Outdoor Water Use",
+          "points": 2,
+          "notes": "Path 1 No Irrigation 2 OR Path 2 Efficient Irrigation 1-2"
+        },
+        {
+          "name": "Option 5. Optimize Process Water Use",
+          "points": 2,
+          "notes": "Path 1 Limit Cooling Tower Cycles OR Path 2 Optimize Water Use for Cooling OR Path 3 Process Water Use, 1-2 each"
+        },
+        {
+          "name": "Option 6. Water Reuse",
+          "points": 2,
+          "notes": "Path 1 Reuse-Ready System 1 OR Path 2 Alternative Water Sources 2"
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Reduce potable water use through whole-project water use, or through a combination of fixture, appliance/process, outdoor, cooling and reuse strategies (max 8 for NC).",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAp1",
+      "name": "Operational Carbon Projection and Decarbonization Plan",
+      "category_code": "EA",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Design analysis, site energy estimate, review of the operational carbon projection, and a decarbonization plan (Path 1 design for electrification OR Path 2 plan for decarbonization).",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAp2",
+      "name": "Minimum Energy Efficiency",
+      "category_code": "EA",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Meet minimum energy performance via ASHRAE 90.1-2019 (only for projects registering before 2028-01-01) or ASHRAE 90.1-2022.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAp3",
+      "name": "Fundamental Commissioning",
+      "category_code": "EA",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Commission building systems to verify they operate per the owner's project requirements.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAp4",
+      "name": "Energy Metering and Reporting",
+      "category_code": "EA",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Meter and record building energy use and demand to support energy management.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAp5",
+      "name": "Fundamental Refrigerant Management",
+      "category_code": "EA",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Either use no refrigerants, or meet refrigerant management requirements.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc1",
+      "name": "Electrification",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 5,
+      "options": [
+        {
+          "name": "Option 1. No On-Site Combustion",
+          "points": 5,
+          "notes": "Also requires combined space heating/SWH equipment COP of at least 1.8, with listed exclusions"
+        },
+        {
+          "name": "Option 2. No On-Site Combustion Except at Low Temperatures",
+          "points": 4,
+          "notes": "Path 1 Space Heating 2, Path 2 Service Water Heating 1, Path 3 Cooking and Other Process Loads 1 (AND/OR)"
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "No on-site combustion (5 pts) or no combustion except at low temperatures for specific end uses. 5 points are required for NC Platinum.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc2",
+      "name": "Reduce Peak Thermal Loads",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 5,
+      "options": [
+        {
+          "name": "Option 1. Infiltration and Balanced Ventilation",
+          "points": 1,
+          "notes": "2 points for residential projects"
+        },
+        {
+          "name": "Option 2. Ventilation Energy Recovery",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Thermal Bridging",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 4. Peak Thermal Load Reductions",
+          "points": 3,
+          "notes": "Path 1 Peak Load Intensity OR Path 2 ASHRAE 90.1 Trade-Off Methods OR Path 3 Energy Simulation, 1-3 each"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Reduce peak heating/cooling loads through airtightness and balanced ventilation, energy recovery, thermal bridging and peak load reductions.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc3",
+      "name": "Enhanced Energy Efficiency",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 10,
+      "options": [
+        {
+          "name": "Option 1. Prescriptive Path",
+          "points": 10,
+          "notes": "Path 1 Regulated Loads 1-7 (Case 1 ASHRAE 90.1-2019 1-5, only for projects registered before 2028-01-01, OR Case 2 ASHRAE 90.1-2022 4-7) AND/OR Path 2 Plug and Process Loads 1-4"
+        },
+        {
+          "name": "Option 2. Energy Simulation",
+          "points": 10,
+          "notes": "Path 1 percentage reduction excluding on-site renewables OR Path 2 including on-site renewables"
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "Improve energy efficiency via a prescriptive path (regulated loads plus plug/process loads) or via energy simulation. 8 points are required for NC Platinum.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc4",
+      "name": "Renewable Energy",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 5,
+      "options": [
+        {
+          "name": "Option 1. Renewable Energy Supply or Procurement",
+          "points": 5,
+          "notes": "Tier 1/2/3 points summable, max 5"
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Supply or procure renewable energy; Tier 1, 2 and 3 points can be added up to 5. Platinum requires 100% of site energy use from Tier 1-3 renewables.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc5",
+      "name": "Enhanced Commissioning",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 4,
+      "options": [
+        {
+          "name": "Option 1. Enhanced Commissioning",
+          "points": 3,
+          "notes": "Path 1 MEP Systems 2 AND/OR Path 2 Building Enclosure 1"
+        },
+        {
+          "name": "Option 2. Monitoring-Based Commissioning (MBCx)",
+          "points": 2,
+          "notes": "Path 1 Basic Software 1 OR Path 2 Enhanced Software 2"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Enhanced commissioning of MEP systems and/or the building enclosure, and/or monitoring-based commissioning.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc6",
+      "name": "Grid Interactive",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Energy Storage",
+          "points": 2,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Demand Response Program",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Automated Demand-Side Management",
+          "points": 1,
+          "notes": "Path 1 System-Level Controls OR Path 2 Building Automation System"
+        },
+        {
+          "name": "Option 4. Power Resilience",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Energy storage, demand response, automated demand-side management and/or power resilience.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EAc7",
+      "name": "Enhanced Refrigerant Management",
+      "category_code": "EA",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. No Refrigerants or Low GWP",
+          "points": 2,
+          "notes": "Path 1 No Refrigerants 1 OR Path 2 Low GWP Refrigerants 1-2"
+        },
+        {
+          "name": "Option 2. Limit Refrigerant Leakage",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. GreenChill Certification for Food Retailers",
+          "points": 2,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Use no or low-GWP refrigerants, limit leakage, or achieve GreenChill certification (food retailers).",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRp1",
+      "name": "Planning for Zero Waste Operations",
+      "category_code": "MR",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [
+        {
+          "name": "Storage and Collection of Recyclables AND Zero Waste Operations Planning",
+          "points": null,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Provide accessible recycling collection and storage for the whole building (organics/food, paper, cardboard, glass, plastics, metals; safe handling of batteries, mercury lamps, e-waste) and hand over design/maintenance resources that support zero waste operations.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRp2",
+      "name": "Quantify and Assess Embodied Carbon",
+      "category_code": "MR",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [
+        {
+          "name": "Embodied Carbon AND High-Priority Embodied Carbon Sources",
+          "points": null,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Quantify cradle-to-gate (A1-A3) GWP of structure, enclosure and hardscape (including ancillary structures such as parking) covering at least asphalt, concrete, masonry, structural steel, insulation, aluminum extrusions, structural wood/composites, cladding and glass, as GWP/unit times quantity or as A1-A3 results from LCA/embodied-carbon software; then identify the top three sources and describe project-specific strategies considered to reduce them.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRc1",
+      "name": "Building and Materials Reuse",
+      "category_code": "MR",
+      "type": "credit",
+      "max_points": 3,
+      "options": [
+        {
+          "name": "Option 1. Building Reuse",
+          "points": 3,
+          "notes": "20% = 1, 35% = 2, 50% = 3 (NC)"
+        },
+        {
+          "name": "Option 2. Materials Reuse",
+          "points": 2,
+          "notes": "e.g. 15% of 1 targeted type = 1; 30% of 1 targeted type or 15% of 2 targeted types = 2"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Reuse existing structure and enclosure (20%/35%/50% of project area = 1/2/3 points) and/or reuse targeted or other material types (1-2 points); max 3 for NC.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRc2",
+      "name": "Reduce Embodied Carbon",
+      "category_code": "MR",
+      "type": "credit",
+      "max_points": 6,
+      "options": [
+        {
+          "name": "Option 1. Whole-Building Life-Cycle Assessment",
+          "points": 6,
+          "notes": "Cradle-to-grave A-C excluding operating energy and water; compared to a project baseline. Meet baseline = 2, 10% = 3, 20% = 4, 30% = 5, 40%+ = 6. Report also ozone depletion, acidification, eutrophication, smog formation and nonrenewable energy depletion."
+        },
+        {
+          "name": "Option 2 Path 1. EPD Analysis, Project-Average Approach",
+          "points": 3,
+          "notes": "Project weighted average vs industry averages (US EPA, latest CLF Material Baselines report, or similar; industry-wide EPDs for the region). Meet average = 1, 20% = 2, 40%+ = 3. Requires product- or facility-specific Type III EPDs; biogenic carbon may be included only when C-stage emissions are included."
+        },
+        {
+          "name": "Option 2 Path 2. EPD Analysis, Materials-Type Approach",
+          "points": 2,
+          "notes": "Product-specific Type III EPDs below industry benchmarks: 3 material categories = 1, 5+ = 2. Path 1 OR Path 2."
+        },
+        {
+          "name": "Option 3. Track Carbon Emissions from Construction Activities",
+          "points": 2,
+          "notes": "Module A5: Path 1 contractor jobsite fuel and utility use = 1 OR Path 2 contractor and subcontractor = 2"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Show embodied-carbon reductions for structure, enclosure and hardscape (incl. ancillary structures) via WBLCA against a project baseline and/or EPD analysis against industry averages, and/or track construction-phase (A5) emissions; max 6 for NC; Platinum requires a 20% reduction.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRc3",
+      "name": "Low-Emitting Materials",
+      "category_code": "MR",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Low-emitting Material Criteria",
+          "points": 2,
+          "notes": "Path 1 example: >90% of products in each of paints/coatings, flooring and ceilings"
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Specify and install products (paints, coatings, adhesives, sealants, flooring, ceilings, insulation, furniture, composite wood, etc.) that meet low-emitting criteria, scored by pathway thresholds.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRc4",
+      "name": "Building Product Selection and Procurement",
+      "category_code": "MR",
+      "type": "credit",
+      "max_points": 5,
+      "options": [
+        {
+          "name": "Product Categories",
+          "points": 5,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Select products whose manufacturers disclose sustainability information and that have preferable environmental, economic and social attributes; points by product categories.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "MRc5",
+      "name": "Construction and Demolition Waste Diversion",
+      "category_code": "MR",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "C&D Materials Management Plan AND Diversion",
+          "points": 2,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Prepare a construction and demolition materials management plan and divert waste from landfill and incineration.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQp1",
+      "name": "Construction Management",
+      "category_code": "EQ",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Manage construction-phase indoor environmental quality to protect workers and future occupants.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQp2",
+      "name": "Fundamental Air Quality",
+      "category_code": "EQ",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Investigate regional/local outdoor air quality (ASHRAE 62.1-2022), design ventilation and filtration, and design entryway systems.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQp3",
+      "name": "No Smoking or Vehicle Idling",
+      "category_code": "EQ",
+      "type": "prerequisite",
+      "max_points": null,
+      "options": [],
+      "mutually_exclusive_options": null,
+      "summary": "Prohibit smoking (including tobacco substitutes and cannabis) and prohibit vehicle idling.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQc1",
+      "name": "Enhanced Air Quality",
+      "category_code": "EQ",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Option 1. Increased Ventilation",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Enhanced Indoor Air Quality Design",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": true,
+      "summary": "Increase ventilation or apply enhanced IAQ design.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQc2",
+      "name": "Occupant Experience",
+      "category_code": "EQ",
+      "type": "credit",
+      "max_points": 7,
+      "options": [
+        {
+          "name": "Option 1. Biophilic Environment",
+          "points": 4,
+          "notes": "Path 1 Integrated Biophilic Design 1, Path 2 Quality Views 2-3"
+        },
+        {
+          "name": "Option 2. Adaptable Environment",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Thermal Environment",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 4. Sound Environment",
+          "points": 2,
+          "notes": "Path 1 Mapping Acoustic Expectations 1 OR Path 2 Acoustic Criteria 2"
+        },
+        {
+          "name": "Option 5. Lighting Environment",
+          "points": 6,
+          "notes": "Solar Glare 1, Quality Electric Lighting 1, Proximity to Windows 1, Daylight Simulation 1-4"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Human-centered design options: biophilia and views, adaptability, thermal, acoustic and lighting/daylight quality; max 7.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQc3",
+      "name": "Accessibility and Inclusion",
+      "category_code": "EQ",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "Accessibility and Inclusion Strategies",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "Implement accessibility and inclusion strategies to broaden building usability.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQc4",
+      "name": "Resilient Spaces",
+      "category_code": "EQ",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Management Mode for Episodic Outdoor Ambient Conditions",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 2. Management Mode for Respiratory Diseases",
+          "points": 1,
+          "notes": ""
+        },
+        {
+          "name": "Option 3. Design for Occupant Thermal Safety During Power Outages",
+          "points": 2,
+          "notes": "Extreme heat 1, extreme cold 1"
+        },
+        {
+          "name": "Option 4. Operable Windows",
+          "points": 2,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Design management modes for poor outdoor air and respiratory disease events, thermal safety during power outages, and/or operable windows.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "EQc5",
+      "name": "Air Quality Testing and Monitoring",
+      "category_code": "EQ",
+      "type": "credit",
+      "max_points": 2,
+      "options": [
+        {
+          "name": "Option 1. Preoccupancy Air Testing",
+          "points": 2,
+          "notes": "Path 1 PM and inorganic gases 1 AND/OR Path 2 VOCs 1"
+        },
+        {
+          "name": "Option 2. Continuous Indoor Air Monitoring",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Preoccupancy air testing (particulates/inorganic gases, VOCs) and/or continuous indoor air monitoring. NC only.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "PRc1",
+      "name": "Project Priorities",
+      "category_code": "PR",
+      "type": "credit",
+      "max_points": 9,
+      "options": [
+        {
+          "name": "Regional Priority / Project-type Credits / Exemplary Performance / Pilot Credits / Innovation Strategies",
+          "points": 9,
+          "notes": "Any combination, max 9"
+        }
+      ],
+      "mutually_exclusive_options": false,
+      "summary": "Up to 9 points from any combination of regional priority, project-type, exemplary performance and pilot credits, and innovation strategies.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    },
+    {
+      "code": "PRc2",
+      "name": "LEED AP",
+      "category_code": "PR",
+      "type": "credit",
+      "max_points": 1,
+      "options": [
+        {
+          "name": "LEED AP",
+          "points": 1,
+          "notes": ""
+        }
+      ],
+      "mutually_exclusive_options": null,
+      "summary": "At least one principal project team participant holds a LEED AP credential with an appropriate specialty.",
+      "source": "https://www.usgbc.org/sites/default/files/2026-07/LEED%20v5%20BD%2BC%20Rating%20System_July%202026.pdf",
+      "verified": "official"
+    }
+  ],
+  "mprs": [
+    {
+      "name": "Must be in a permanent location on existing land",
+      "summary": "The project must be built and operated on a fixed site; buildings designed to move are ineligible.",
+      "source": "https://www.usgbc.org/leed-tools/minimum-program-requirements"
+    },
+    {
+      "name": "Must use reasonable LEED boundaries",
+      "summary": "The boundary must include all contiguous land associated with and supporting the project's normal operations, and must not be drawn to gain a credit advantage.",
+      "source": "https://www.usgbc.org/leed-tools/minimum-program-requirements"
+    },
+    {
+      "name": "Must comply with project size requirements",
+      "summary": "BD+C projects need at least 1,000 sq ft (93 m2) of gross floor area.",
+      "source": "https://www.usgbc.org/leed-tools/minimum-program-requirements"
+    }
+  ],
+  "notes": [
+    "Sum of NC credit max_points = 110; matches total_points 110 and every category maximum.",
+    "Official NC scorecard XLSX: https://build.usgbc.org/leed-v5-scorecard-bdc-nc (redirects to storage.pardot.com .../LEED_v5_Scorecard_BDC_New_Construction.xlsx). Rating system resource page: https://www.usgbc.org/resources/leed-v5-rating-system-building-design-and-construction",
+    "The July 2026 rating system PDF's page footers read 'LEED v5 Reference Guide for Building Design and Construction, July 2026 Edition', though it is published as the rating system.",
+    "The usgbc.org reference-guide resource slug '...february-2026-edition' now carries the title 'July 2026 Edition' and says it reflects addenda released July 31, 2026.",
+    "Core and Shell-only items (IPp4 Tenant Guidelines, IPc2 Green Leases) are excluded; EQc5 is NC-only.",
+    "Option points are option maxima; the credit total is capped at max_points. mutually_exclusive_options: true = options joined by OR, false = AND/OR, null = single pathway or mixed.",
+    "Certification point ranges come from the general USGBC LEED page (not v5-specific text); the NC scorecard analytics sheet also uses Certified 40 and Platinum 80.",
+    "The MPR page does not label itself v5; it states the MPRs reflect the most recent rating system version."
+  ],
+  "gaps": [
+    "Per-threshold point tables for MRc3, MRc4, MRc5 and several LT/SS/WE credits not catalogued; only pathway-level maxima.",
+    "LTc2 Option 3 combinability with Options 1-2 is ambiguous in the extracted table text.",
+    "WEc2 and EAc3 mix OR and AND/OR relations; mutually_exclusive_options is an approximation.",
+    "MRp2 permitted data sources (EPD vs generic data) are not specified in the rating system beyond GWP/unit x quantity or software A1-A3 results; reference guide body not read.",
+    "No secondary-source cross-check performed (CaGBC fact sheet returned 403).",
+    "Certification point ranges are not stated in the v5 rating system text itself."
+  ]
+}
