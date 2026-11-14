@@ -6,12 +6,23 @@ import CompareDemo from '@/components/stageshow/demos/compare';
 import OptimizeDemo from '@/components/stageshow/demos/optimize';
 import ReceiptDemo from '@/components/stageshow/demos/receipt';
 import McpDemo from '@/components/stageshow/demos/mcp';
+import CertificationDemo from '@/components/stageshow/demos/certification';
+import TaxonomyDemo from '@/components/stageshow/demos/taxonomy';
+import NebDemo from '@/components/stageshow/demos/neb';
+import LevelsDemo from '@/components/stageshow/demos/levels';
 
 const FLOW = [
   { title: 'Upload your files', text: 'Drop the bill of quantities and the IFC model. Every material is matched to a verified EPD.', Demo: UploadMatchDemo },
   { title: 'Compare options', text: 'Concrete, brick or timber: see which design has the lowest embodied carbon.', Demo: CompareDemo },
   { title: 'Cut the carbon', text: 'Get lower-carbon material swaps for the biggest sources and save them as a new version.', Demo: OptimizeDemo },
   { title: 'Prove it', text: 'A signed receipt traces every kg to its source. Anyone can verify it, no account needed.', Demo: ReceiptDemo },
+];
+
+const BEYOND = [
+  { id: 'certification', eyebrow: 'Certification readiness', title: 'Know where you stand', text: 'Pick the LEED level you are aiming for and see how many points you have and how many are still missing.', Demo: CertificationDemo },
+  { id: 'taxonomy', eyebrow: 'EU Taxonomy', title: 'Pre-check Taxonomy alignment', text: 'Check the design against the activity 7.1 criteria for climate mitigation and do-no-significant-harm, and see what data is still missing.', Demo: TaxonomyDemo },
+  { id: 'neb', eyebrow: 'New European Bauhaus', title: 'Beautiful, sustainable, together', text: 'Rate the design against the New European Bauhaus Compass and log the design decisions behind each rating, kept apart from the measured values.', Demo: NebDemo },
+  { id: 'levels', eyebrow: 'Level(s)', title: 'Report on the Level(s) indicators', text: 'Life cycle carbon and the bill of materials come straight from your model. Add the rest and see what is still missing for each indicator.', Demo: LevelsDemo },
 ];
 
 export default function HomePage() {
@@ -55,6 +66,25 @@ export default function HomePage() {
               </div>
             </div>
           ))}
+        </section>
+
+        <section className="mt-24 sm:mt-32" aria-label="Sustainability beyond carbon">
+          <p className="text-sm font-medium text-[#1baf7a]">Beyond carbon</p>
+          <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">Sustainability beyond carbon</h2>
+          <div className="mt-16 space-y-24 sm:space-y-32">
+            {BEYOND.map(({ id, eyebrow, title, text, Demo }, i) => (
+              <div key={id} id={`demo-${id}`} className={`grid items-center gap-8 lg:gap-16 ${i % 2 ? 'lg:grid-cols-[720px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_720px]'}`}>
+                <div className={i % 2 ? 'lg:order-2' : undefined}>
+                  <p className="text-sm font-medium text-[#1baf7a]">{eyebrow}</p>
+                  <h3 className="mt-2 text-3xl font-semibold tracking-tight text-gray-900">{title}</h3>
+                  <p className="mt-3 max-w-sm text-gray-600">{text}</p>
+                </div>
+                <div className={i % 2 ? 'min-w-0 lg:order-1' : 'min-w-0'}>
+                  <Demo />
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </main>

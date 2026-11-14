@@ -1,0 +1,264 @@
+/* All rules belong to this example, including its compact design. */
+.ct {
+  /* A white landing page is the ground: no plate. The window is pinned a
+     gutter from the top and sides and runs off the bottom. */
+  & .ss-stage {
+    --gutter: 32px;
+    --ct-grid: #e7e6e2;
+    overflow: hidden;
+    background: transparent;
+    font-family: var(--ss-font);
+    color: var(--ss-text-strong);
+  }
+
+  .ct-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 656px;
+    height: 470px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .ct-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--ss-canvas);
+  }
+
+  .ct-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 42px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--ct-grid);
+    background: var(--ss-surface);
+  }
+
+  .ct-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .ct-leaf {
+    flex: none;
+    color: var(--ss-accent);
+  }
+
+  .ct-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .ct-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 28px 0;
+  }
+
+  .ct-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .ct-titles {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .ct-h {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  .ct-sub {
+    color: var(--ss-text);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .ct-align {
+    flex: none;
+  }
+
+  /* The criteria table, one surface; groups are quiet bands */
+  .ct-table {
+    overflow: hidden;
+    border: 1px solid var(--ct-grid);
+    border-radius: 12px;
+    background: var(--ss-surface);
+  }
+
+  .ct-group {
+    padding: 7px 16px;
+    border-bottom: 1px solid var(--ct-grid);
+    background: #f8f8f6;
+    color: var(--ss-text);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .ct-row + .ct-group,
+  .ss-collapse + .ct-group {
+    border-top: 1px solid var(--ct-grid);
+  }
+
+  .ct-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    min-height: 46px;
+    padding: 10px 16px;
+  }
+
+  .ct-row + .ct-row,
+  .ss-collapse + .ct-row {
+    border-top: 1px solid var(--ct-grid);
+  }
+
+  .ct-row__text {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .ct-row--focus .ct-row__text {
+    gap: 3px;
+  }
+
+  .ct-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .ct-chev {
+    flex: none;
+    color: var(--ss-text-faint);
+    transition: transform 0.3s ease;
+  }
+
+  .ct-row--focus[data-open] .ct-chev {
+    transform: rotate(180deg);
+  }
+
+  .ct-detail {
+    color: var(--ss-text);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ct-status {
+    flex: none;
+    justify-self: end;
+  }
+
+  /* The data entry under the criterion, in the product's gray details box */
+  .ct-entry {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 16px 12px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #f5f5f2;
+  }
+
+  .ct-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ct-unit {
+    flex: none;
+    color: var(--ss-text);
+    font-size: 11.5px;
+  }
+
+  /* Compact: the phone column. No browser chrome; the app's page as one
+     panel a gutter in from the top and sides, running off the bottom */
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+
+    .ct-panel {
+      position: absolute;
+      top: var(--gutter);
+      left: var(--gutter);
+      width: 326px;
+      height: 460px;
+      overflow: hidden;
+      border: 1px solid var(--ct-grid);
+      border-radius: 14px;
+      background: var(--ss-canvas);
+      box-shadow: var(--ss-shadow-hero);
+    }
+
+    .ct-top {
+      padding: 0 14px;
+    }
+
+    .ct-page {
+      gap: 12px;
+      padding: 14px 12px 0;
+    }
+
+    .ct-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .ct-h {
+      font-size: 15px;
+    }
+
+    .ct-group {
+      padding: 7px 12px;
+    }
+
+    .ct-row {
+      gap: 10px;
+      padding: 10px 12px;
+    }
+
+    .ct-row--focus {
+      align-items: start;
+    }
+
+    .ct-title {
+      display: block;
+    }
+
+    .ct-chev {
+      display: inline-block;
+      margin-left: 4px;
+      vertical-align: -2px;
+    }
+
+    .ct-entry {
+      margin: 0 12px 12px;
+      padding: 8px;
+    }
+  }
+}

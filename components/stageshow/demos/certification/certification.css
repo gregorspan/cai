@@ -1,0 +1,350 @@
+/* All rules belong to this example, including its compact design. */
+.cert {
+  /* A white landing page is the ground: no plate. The window is pinned a
+     gutter from the top and sides and runs off the bottom. */
+  & .ss-stage {
+    --gutter: 32px;
+    --cert-grid: #e7e6e2;
+    --cert-amber: #d98a1c;
+    --cert-amber-text: #a8650c;
+    --cert-amber-soft: #fbefd9;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ss-text-strong);
+    font-family: var(--ss-font);
+  }
+
+  .cert-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 656px;
+    height: 470px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .cert-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--ss-canvas);
+  }
+
+  .cert-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 42px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--cert-grid);
+    background: var(--ss-surface);
+    font-size: 12.5px;
+  }
+
+  .cert-crumbs {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .cert-sep { color: #cfcdc7; font-weight: 500; }
+
+  .cert-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ss-text-strong);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .cert-leaf { flex: none; color: var(--ss-accent); }
+
+  .cert-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .cert-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 28px 0;
+  }
+
+  /* The scheme and the desired level */
+  .cert-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .cert-titles { display: grid; gap: 7px; min-width: 0; }
+
+  .cert-h {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .cert-level {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cert-level__label {
+    color: var(--ss-text);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .cert-trigger { width: 86px; justify-content: space-between; }
+  .cert-trigger[data-open] { background: var(--ss-well, #f1f0ed); }
+  .cert-trigger .ss-button__icon { color: var(--ss-text); }
+
+  /* The readiness card, the one surface the story is about */
+  .cert-card {
+    display: grid;
+    gap: 14px;
+    padding: 18px 20px 16px;
+    border: 1px solid var(--cert-grid);
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+
+  .cert-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .cert-big {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cert-of {
+    color: var(--ss-text);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* The meter: 0–110 with the level thresholds, the target flagged above */
+  .cert-meter {
+    position: relative;
+    padding: 30px 0 4px;
+  }
+
+  /* The rail spans the track, so its translate is a share of the track */
+  .cert-rail {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+    transition: transform 0.75s cubic-bezier(0.45, 0, 0.1, 1);
+  }
+
+  .cert-flag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+
+  .cert-flag__pill {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: var(--cert-amber-soft);
+    color: var(--cert-amber-text);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+
+  .cert-flag__stem {
+    width: 1px;
+    height: 8px;
+    background: var(--cert-amber);
+    transition: background-color 0.4s ease;
+  }
+
+  .cert-flag[data-reached] .cert-flag__pill { background: var(--ss-success-soft); color: var(--ss-success-text); }
+  .cert-flag[data-reached] .cert-flag__stem { background: var(--ss-success); }
+
+  .cert-track {
+    position: relative;
+    height: 12px;
+    border-radius: 6px;
+    background: #f1f0ed;
+  }
+
+  .cert-best,
+  .cert-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: 6px;
+  }
+
+  .cert-best { background: #c9ecdc; }
+  .cert-fill { background: var(--ss-accent); }
+
+  /* The points still needed: from the substantiated end to the target */
+  .cert-gap {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    border: 1.5px dashed var(--cert-amber);
+    border-left: 0;
+    border-radius: 0 5px 5px 0;
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transition: opacity 0.3s ease, clip-path 0.6s cubic-bezier(0.45, 0, 0.1, 1);
+  }
+
+  .cert-gap[data-show] {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transition: opacity 0.2s ease 0.45s, clip-path 0.6s cubic-bezier(0.45, 0, 0.1, 1) 0.45s;
+  }
+
+  .cert-tick {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 1.5px;
+    margin-left: -0.75px;
+    background: #8f8d86;
+    transition: background-color 0.4s ease;
+  }
+
+  /* The forecast */
+  .cert-forecast {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding-top: 12px;
+    border-top: 1px solid var(--cert-grid);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .cert-forecast__icon {
+    display: grid;
+    flex: none;
+    margin-top: 1px;
+    color: var(--cert-amber);
+    transition: color 0.4s ease;
+  }
+
+  .cert-forecast[data-reached] .cert-forecast__icon { color: var(--ss-success); }
+
+  .cert-forecast__text { min-width: 0; color: var(--ss-text-strong); }
+  .cert-forecast__text b { font-weight: 600; }
+  .cert-forecast__text .ss-states { display: grid; width: 100%; }
+  .cert-forecast__text .ss-states__item { display: block; }
+
+  /* Filler: the next actions, cut by the stage's bottom edge */
+  .cert-actions {
+    overflow: hidden;
+    border: 1px solid var(--cert-grid);
+    border-radius: 12px;
+    background: var(--ss-surface);
+  }
+
+  .cert-action {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    height: 42px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--cert-grid);
+  }
+
+  /* The level menu, under its trigger */
+  .cert-menu {
+    position: absolute;
+    z-index: 5;
+    padding: 4px;
+    --ss-popover-shadow: var(--ss-shadow-float);
+  }
+
+  .cert-menu__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .cert-menu__tick {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 12px;
+    color: var(--ss-accent);
+  }
+
+  .cert-menu__name { flex: 1; }
+
+  .cert-menu__range {
+    color: var(--ss-text-faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Compact: the phone column. No browser chrome; the app's page as one
+     panel a gutter in from the top and sides, running off the bottom */
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+
+    .cert-panel {
+      position: absolute;
+      top: var(--gutter);
+      left: var(--gutter);
+      width: 326px;
+      height: 460px;
+      overflow: hidden;
+      border: 1px solid var(--cert-grid);
+      border-radius: 14px;
+      background: var(--ss-canvas);
+      box-shadow: var(--ss-shadow-hero);
+    }
+
+    .cert-top { height: 44px; padding: 0 14px; }
+    .cert-crumb { color: var(--ss-text); font-size: 12px; }
+    .cert-page { gap: 12px; padding: 14px 12px 0; }
+    .cert-h { font-size: 15px; }
+    .cert-level { gap: 8px; }
+    .cert-level__label { font-size: 11px; }
+    .cert-card { gap: 12px; padding: 14px 14px 14px; }
+    .cert-big { font-size: 26px; }
+    .cert-of { font-size: 11.5px; }
+    .cert-forecast { font-size: 12px; }
+    .cert-action { gap: 10px; padding: 0 14px; }
+  }
+}
