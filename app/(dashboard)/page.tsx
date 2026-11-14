@@ -5,6 +5,7 @@ import UploadMatchDemo from '@/components/stageshow/demos/upload-match';
 import CompareDemo from '@/components/stageshow/demos/compare';
 import OptimizeDemo from '@/components/stageshow/demos/optimize';
 import ReceiptDemo from '@/components/stageshow/demos/receipt';
+import McpDemo from '@/components/stageshow/demos/mcp';
 
 const FLOW = [
   { title: 'Upload your files', text: 'Drop the bill of quantities and the IFC model. Every material is matched to a verified EPD.', Demo: UploadMatchDemo },
@@ -27,6 +28,19 @@ export default function HomePage() {
           <Button asChild size="lg" className="rounded-full"><Link href="/projects">Open projects <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
           <Button asChild size="lg" variant="ghost" className="rounded-full"><Link href="/help">How it works</Link></Button>
         </div>
+
+        <section className="mt-20 grid items-center gap-8 sm:mt-24 lg:grid-cols-[minmax(0,1fr)_720px] lg:gap-16" aria-label="MCP connector">
+          <div>
+            <p className="text-sm font-medium text-[#1baf7a]">MCP connector</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-gray-900">Ask your AI assistant</h2>
+            <p className="mt-3 max-w-sm text-gray-600">
+              Connect Claude, Cursor or any MCP client with a personal token. It reads your projects, compares variants and answers with your numbers.
+            </p>
+          </div>
+          <div className="min-w-0">
+            <McpDemo />
+          </div>
+        </section>
 
         <section className="mt-24 space-y-24 sm:mt-32 sm:space-y-32" aria-label="How it works">
           {FLOW.map(({ title, text, Demo }, i) => (
