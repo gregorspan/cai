@@ -1,0 +1,246 @@
+/* All rules belong to this demo, including its compact design. */
+.nb {
+  & .ss-stage {
+    --gutter: 32px;
+    --nb-grid: #e7e6e2;
+    --nb-green: #1baf7a;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ss-text-strong);
+    font-family: var(--ss-font);
+    font-size: 12px;
+  }
+
+  /* The app: pinned top-left at one gutter, off the right and the bottom */
+  .nb-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 760px;
+    height: 460px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .nb-app,
+  .nb-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--ss-canvas);
+  }
+
+  .nb-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-items: stretch;
+    gap: 28px;
+    height: 44px;
+    padding: 0 20px;
+    background: var(--ss-surface);
+    border-bottom: 1px solid var(--nb-grid);
+    font-size: 12.5px;
+  }
+
+  .nb-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .nb-leaf { flex: none; color: var(--nb-green); }
+
+  /* Tabs of the sustainability page: only the open one has words */
+  .nb-tabs {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 22px;
+  }
+
+  & .ss-stage[data-layout='compact'] .nb-tabs {
+    height: 44px;
+    padding: 0 16px;
+    background: var(--ss-surface);
+    border-bottom: 1px solid var(--nb-grid);
+  }
+
+  .nb-tab {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--ss-text);
+  }
+
+  .nb-tab[data-active] {
+    font-weight: 600;
+    color: var(--ss-text-strong);
+    box-shadow: inset 0 -2px 0 var(--nb-green);
+  }
+
+  .nb-page {
+    display: grid;
+    grid-template-columns: 330px 300px;
+    align-items: start;
+    gap: 20px;
+    padding: 18px 20px 0;
+  }
+
+  /* The value section: its title, then the qualitative table */
+  .nb-value { display: grid; gap: 12px; }
+  .nb-value__head { display: grid; gap: 7px; }
+  .nb-h { font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: -0.01em; }
+
+  .nb-table {
+    position: relative;
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--nb-grid);
+  }
+
+  .nb-tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px 76px;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-top: 1px solid var(--nb-grid);
+  }
+
+  .nb-tr--head {
+    min-height: 38px;
+    border-top: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .nb-tr--real { min-height: 56px; }
+
+  .nb-crit {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ss-text-strong);
+  }
+
+  .nb-crit--bars { display: grid; gap: 7px; }
+
+  .nb-td { display: flex; align-items: center; }
+
+  .nb-level { display: inline-flex; align-items: center; gap: 6px; }
+
+  .nb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e5e7eb;
+    transition: background-color 0.25s ease, transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  .nb-dot[data-on] { background: var(--nb-green); }
+
+  /* The editable cell: a quiet select around the dots */
+  .nb-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    margin-left: -8px;
+    padding: 0 7px 0 8px;
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1px var(--nb-grid);
+    transition: box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+
+  .nb-cell[data-hover],
+  .nb-cell[data-open] { background: #f5f5f2; }
+
+  .nb-cell[data-open] { box-shadow: inset 0 0 0 1px var(--nb-green), 0 0 0 3px var(--ss-accent-soft); }
+
+  .nb-chev { flex: none; color: var(--ss-text); }
+
+  .nb-pop {
+    top: 98px;
+    right: 6px;
+    width: 148px;
+  }
+
+  /* Design decisions and feedback: a reserved column from the first frame */
+  .nb-dec {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--nb-grid);
+  }
+
+  .nb-dec__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 2px;
+  }
+
+  .nb-dec__titles { display: grid; gap: 2px; }
+  .nb-dec__title { font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .nb-dec__sub { font-size: 11px; line-height: 15px; color: var(--ss-text); }
+
+  .nb-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: #f1f1ee;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ss-text-strong);
+  }
+
+  .nb-field .ss-field__box { --ss-control: 32px; font-size: 12.5px; }
+
+  .nb-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .nb-list {
+    display: grid;
+    margin-top: 4px;
+    border-top: 1px solid var(--nb-grid);
+  }
+
+  .nb-row {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--nb-grid);
+  }
+
+  .nb-row__text { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ss-text-strong); white-space: nowrap; }
+  .nb-row__meta { font-size: 11px; line-height: 15px; color: var(--ss-text); white-space: nowrap; }
+
+  /* Compact: the tab's page as one panel, no browser chrome */
+  & .ss-stage[data-layout='compact'] .nb-panel {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+  }
+
+  & .ss-stage[data-layout='compact'] .nb-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 16px 0;
+  }
+  & .ss-stage[data-layout='compact'] .nb-tr { grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 10px; }
+}

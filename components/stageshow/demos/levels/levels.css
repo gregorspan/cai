@@ -1,0 +1,246 @@
+/* All rules belong to this demo, including its compact design. */
+.lv {
+  /* A white landing page is the ground: no plate. The window is pinned a
+     gutter from the top and left and runs off the right and the bottom. */
+  & .ss-stage {
+    --gutter: 32px;
+    --lv-grid: #e7e6e2;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ss-text-strong);
+    font-family: var(--ss-font);
+    font-size: 12px;
+  }
+
+  .lv-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 760px;
+    height: 470px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .lv-win .ss-window__body {
+    background: var(--ss-canvas);
+  }
+
+  .lv-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 20px 0;
+  }
+
+  .lv-tabs {
+    gap: 20px;
+  }
+
+  .lv-tabs .ss-tabs__tab {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    padding-bottom: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .lv-sum {
+    color: var(--ss-text);
+    font-size: 11.5px;
+    line-height: 16px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lv-sum b {
+    color: var(--ss-text-strong);
+    font-weight: 600;
+  }
+
+  .lv-cols {
+    display: grid;
+    grid-template-columns: 404px 232px;
+    align-items: start;
+    gap: 16px;
+  }
+
+  /* The indicator table: macro-objective strips over one-grid rows */
+  .lv-table {
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--lv-grid);
+  }
+
+  .lv-macro {
+    overflow: hidden;
+    height: 26px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--lv-grid);
+    background: #f7f7f4;
+    color: var(--ss-text);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 26px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .lv-row + .lv-macro {
+    border-top: 0;
+  }
+
+  .lv-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 150px;
+    align-items: start;
+    gap: 10px;
+    height: 54px;
+    padding: 10px 14px 0;
+    border-bottom: 1px solid var(--lv-grid);
+  }
+
+  .lv-code {
+    color: var(--ss-text);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lv-what,
+  .lv-val {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .lv-val {
+    justify-items: start;
+  }
+
+  .lv-bars {
+    gap: 9px;
+    padding-top: 5px;
+  }
+
+  .lv-title {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .lv-unit {
+    color: var(--ss-text);
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  .lv-num {
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Status pills in the product's tones: calculated green, reported blue,
+     partial amber. Color only; the kit's Badge keeps its geometry */
+  .lv-badge {
+    height: 18px;
+    font-size: 10.5px;
+  }
+
+  .lv-badge[data-status='reported'] {
+    background: #e8f0fd;
+    color: #1d4fb0;
+  }
+
+  /* The scenario's Level(s) data, the one place the cursor works */
+  .lv-card {
+    display: grid;
+    gap: 16px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--lv-grid);
+  }
+
+  .lv-card__title {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .lv-ghost {
+    display: grid;
+    gap: 9px;
+  }
+
+  .lv-ghost__box {
+    height: 30px;
+    border-radius: var(--ss-radius-md);
+    box-shadow: inset 0 0 0 1px var(--ss-ink-3);
+  }
+
+  .lv-fieldwrap {
+    display: grid;
+    gap: 6px;
+  }
+
+  .lv-field {
+    --ss-control: 30px;
+  }
+
+  .lv-field .ss-field__label {
+    font-size: 11.5px;
+    line-height: 15px;
+    white-space: normal;
+  }
+
+  .lv-field .ss-field__text {
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lv-suffix {
+    flex: none;
+    color: var(--ss-text);
+    font-size: 11px;
+  }
+
+  .lv-hint {
+    color: var(--ss-text);
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  /* Compact: the phone column. No browser chrome; the page as one panel,
+     the field card above the rows it changes, running off the bottom */
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+
+    .lv-panel {
+      position: absolute;
+      top: var(--gutter);
+      left: var(--gutter);
+      width: 326px;
+      height: 460px;
+      overflow: hidden;
+      border: 1px solid var(--lv-grid);
+      border-radius: 14px;
+      background: var(--ss-canvas);
+      box-shadow: var(--ss-shadow-hero);
+    }
+
+    .lv-page { gap: 12px; padding: 12px 12px 0; }
+    .lv-tabs { gap: 16px; }
+    .lv-card { gap: 6px; padding: 12px; }
+    .lv-fieldwrap { margin-top: 6px; }
+    .lv-row { grid-template-columns: 20px minmax(0, 1fr) 132px; gap: 8px; padding-inline: 12px; }
+    .lv-macro { padding-inline: 12px; }
+    .lv-num { font-size: 11.5px; }
+  }
+}
