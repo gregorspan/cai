@@ -61,7 +61,7 @@ export type MaterialRow = {
   biogenicNote: string | null;
 };
 
-type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; scheme?: string | null; standard?: string | null; quality_flags: string[] };
+export type SearchItem = { source: 'quarry' | 'soda4lca' | 'cache'; epd_source?: string; id: number | string; epdId?: number; name: string; manufacturer: string | null; declared_unit: string | null; stages: string[]; a1a3_gwp: number | null; valid_until: string | null; scheme?: string | null; standard?: string | null; quality_flags: string[] };
 
 /** Where an EPD's values come from, shown as a badge wherever EPDs are listed. */
 const SOURCE_LABEL: Record<string, string> = { quarry: 'Quarry', soda4lca: 'soda4LCA', pdf: 'PDF', fallback: 'fallback', cache: 'cache' };
@@ -375,7 +375,7 @@ function LayerTable({ layers, actions }: { layers: MaterialLayerRow[]; actions?:
   );
 }
 
-function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; initial: string }) {
+export function EpdSearch({ onPick, initial }: { onPick: (item: SearchItem) => void; initial: string }) {
   const [q, setQ] = useState(initial);
   const [items, setItems] = useState<SearchItem[] | null>(null);
   const [offline, setOffline] = useState(false);
