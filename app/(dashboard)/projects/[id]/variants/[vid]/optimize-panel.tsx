@@ -76,7 +76,7 @@ export function OptimizePanel({ variantId, projectId, ready }: { variantId: numb
     const body = await res.json();
     setCreating(false);
     if (!res.ok) return setError(body.error);
-    router.push(`/projects/${projectId}/variants/${body.variantId}`);
+    router.push(`/projects/${projectId}?variant=${body.variantId}#variant`);
   }
 
   const all = result ? [...result.swaps, ...result.otherOptions] : [];
