@@ -41,8 +41,8 @@ function UserMenu() {
         >
           Pricing
         </Link>
-        <Button asChild className="rounded-full">
-          <Link href="/sign-up">Sign Up</Link>
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link href="/sign-in">Sign in</Link>
         </Button>
       </>
     );
