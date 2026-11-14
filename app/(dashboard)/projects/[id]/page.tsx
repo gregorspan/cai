@@ -153,24 +153,6 @@ export default async function ProjectPage({
             versionNumber={selected.id === Number(sp.variant) && sp.v ? Number(sp.v) : null}
             base={`/projects/${project.id}?variant=${selected.id}&`}
             embedded
-            title={
-              variants.length > 1 ? (
-                <div role="tablist" aria-label="Variant" className="inline-flex flex-wrap rounded-lg border bg-gray-50 p-0.5 text-sm">
-                  {variants.map((v) => (
-                    <Link
-                      key={v.id}
-                      role="tab"
-                      aria-selected={v.id === selected.id}
-                      href={selectHref(v.id, sp.tab)}
-                      scroll={false}
-                      className={cn('rounded-md px-3 py-1.5', v.id === selected.id ? 'bg-white font-medium text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900')}
-                    >
-                      {v.name}
-                    </Link>
-                  ))}
-                </div>
-              ) : undefined
-            }
           />
         </section>
       )}

@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { greyReason, heatValue, stagesOf, type HeatElement, type HeatMetric, type LedgerEntry, type StageSelection } from '@/lib/heatmap/attribution';
 import { buildScale, UNMATCHED_COLOR } from '@/lib/heatmap/scale';
 import { MUTED, SERIES } from './palette';
+import { ElementPicker } from './element-picker';
 
 type Mesh = { globalId: string; ifcType: string; color: [number, number, number, number]; positions: number[]; indices: number[] };
 type Mode = 'carbon' | 'type' | 'model';
@@ -321,7 +322,7 @@ export function ModelViewer({ variantId, elements, allStages, includeBiogenic, n
               <b>{hov.label}</b> · {value.get(hov.globalId) !== null && value.get(hov.globalId) !== undefined ? `${fmtVal(value.get(hov.globalId)!, metric)} ${unitOf(metric)}` : 'no carbon data'}
             </div>
           )}
-          <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500">Drag to rotate · scroll to zoom · right-drag to pan · click an element for its ledger entry</p>
+          <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500">Drag to rotate · scroll to zoom · right-drag to pan · click an element to change its material</p>
         </div>
         {mode === 'carbon' && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600" aria-label="Legend">
@@ -351,15 +352,16 @@ export function ModelViewer({ variantId, elements, allStages, includeBiogenic, n
             {types.map((t, i) => <LegendItem key={t} color={TYPE_COLORS[i % TYPE_COLORS.length]}>{t}</LegendItem>)}
           </div>
         )}
+        {selEl && <ElementLedger el={selEl} sel={sel} metric={metric} includeBiogenic={includeBiogenic} onClose={() => setSelected(null)} />}
       </div>
 
       <aside className="space-y-4">
-        {selEl ? (
-          <ElementLedger el={selEl} sel={sel} metric={metric} includeBiogenic={includeBiogenic} onClose={() => setSelected(null)} />
+        {selected ? (
+          <ElementPicker key={selected} variantId={variantId} globalId={selected} onClose={() => setSelected(null)} />
         ) : (
           <div className="rounded-xl border bg-white p-4 text-sm text-gray-600">
             <Box className="mb-2 h-5 w-5 text-[#2a78d6]" />
-            Click any wall, slab or window to see its ledger entry: which bill-of-quantities lines it carries, quantity × factor, the EPD and the kg CO₂e per stage. Darker red means more carbon; grey means no counted line.
+            Click any wall, slab, roof, window or door to change its material: take its build-up from another variant, or pick another EPD for one layer. Its ledger (lines, quantity × factor, EPD, kg CO₂e per stage) opens below the model. Darker red means more carbon; grey means no counted line.
           </div>
         )}
         {top.length > 0 && (
