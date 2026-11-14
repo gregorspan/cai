@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
-import { Leaf, Home, LogOut, Coins, Sigma } from 'lucide-react';
+import { Leaf, Home, LogOut, Coins, Sigma, Plug } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,6 +69,12 @@ function UserMenu() {
           <Link href="/settings/uncertainty" className="flex w-full items-center">
             <Sigma className="mr-2 h-4 w-4" />
             <span>Uncertainty ranges</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer">
+          <Link href="/settings/mcp" className="flex w-full items-center">
+            <Plug className="mr-2 h-4 w-4" />
+            <span>MCP access</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem className="cursor-pointer">

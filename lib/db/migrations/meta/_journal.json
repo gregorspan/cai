@@ -92,6 +92,13 @@
       "when": 1794648877486,
       "tag": "0012_certification",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794656078023,
+      "tag": "0013_mcp_api_tokens",
+      "breakpoints": true
     }
   ]
 }
