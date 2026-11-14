@@ -5,7 +5,7 @@ import { fmtKg, fmtT } from '@/lib/format';
 import { pageTeam, projectView } from '@/lib/views';
 import { ComparisonChart } from '@/components/carbon/charts';
 import { Badge, Details, StatusChip, Td, Th } from '@/components/carbon/ui';
-import { BadgeCheck, ChevronRight, LineChart, Plus } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Leaf, LineChart, Plus } from 'lucide-react';
 import { Intro, Term } from '@/components/carbon/term';
 import { AddVariantForm } from './add-variant-form';
 import { MatchRunner } from './match-runner';
@@ -176,7 +176,7 @@ export default async function ProjectPage({
       )}
 
       {variants.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {ready.length >= 2 && (
             <NextStep
               href={`/projects/${project.id}/whole-life`}
@@ -191,6 +191,14 @@ export default async function ProjectPage({
             title="Certification readiness"
             text="LEED v5 and BREEAM: which credits your data already supports and what is still open."
           />
+          {ready.length >= 1 && (
+            <NextStep
+              href={`/projects/${project.id}/sustainability`}
+              icon={<Leaf className="h-5 w-5" />}
+              title="Sustainability beyond carbon"
+              text="EU Taxonomy, Level(s), New European Bauhaus, energy, comfort, circularity and the 2050 roadmap."
+            />
+          )}
         </div>
       )}
 
