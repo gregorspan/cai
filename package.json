@@ -14,7 +14,8 @@
     "test": "vitest run",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "epd:refresh": "tsx scripts/refresh-epds.ts",
-    "stripe:setup": "tsx scripts/stripe-setup.ts"
+    "stripe:setup": "tsx scripts/stripe-setup.ts",
+    "cert:catalog": "tsx scripts/gen-leed-catalog.ts"
   },
   "dependencies": {
     "@google/genai": "^3.3.0",
