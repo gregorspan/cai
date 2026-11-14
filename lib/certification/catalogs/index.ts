@@ -18,7 +18,7 @@ export const SYSTEMS: CertificationSystem[] = [
     key: 'breeam',
     name: 'BREEAM',
     available: false,
-    unavailableReason: 'Not available yet: the BREEAM New Construction criteria and credit values have not been verified for this app.',
+    unavailableReason: 'No full BREEAM scorecard: credit values are not verified for v7.1. A Materials readiness preview (Mat 01–05, no credits) is on the BREEAM Materials tab.',
     schemes: [{ id: 'breeam-nc', name: 'BREEAM New Construction', available: false }],
   },
   {
