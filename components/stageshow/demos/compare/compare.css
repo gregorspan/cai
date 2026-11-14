@@ -1,0 +1,282 @@
+/* All rules belong to this example, including its compact design. */
+.cc {
+  /* A white landing page is the ground: no plate. The window is pinned a
+     gutter from the top and sides and runs off the bottom. */
+  & .ss-stage {
+    --gutter: 32px;
+    --cc-green: #1baf7a;
+    --cc-gray: #9b9a93;
+    --cc-grid: #e7e6e2;
+    overflow: hidden;
+    background: transparent;
+    font-family: var(--ss-font);
+  }
+
+  .cc-win {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 656px;
+    height: 470px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .cc-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--ss-canvas);
+  }
+
+  .cc-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 42px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--cc-grid);
+    background: var(--ss-surface);
+  }
+
+  .cc-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ss-text-strong);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .cc-leaf {
+    flex: none;
+    color: var(--cc-green);
+  }
+
+  .cc-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .cc-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 28px 0;
+  }
+
+  .cc-project {
+    display: grid;
+    gap: 3px;
+  }
+
+  .cc-title {
+    color: var(--ss-text-strong);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .cc-sub {
+    color: var(--ss-text);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  /* The Recommendation card, the one surface the story is about */
+  .cc-rec {
+    display: grid;
+    gap: 16px;
+    padding: 18px 20px 18px;
+    border: 1px solid #c4ead9;
+    border-radius: 12px;
+    background: var(--ss-surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+
+  .cc-rec__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .cc-award {
+    flex: none;
+    margin-top: 1px;
+    color: var(--cc-green);
+  }
+
+  .cc-rec__text {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .cc-rec__title {
+    color: var(--ss-text-strong);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .cc-headline {
+    color: var(--ss-text-strong);
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cc-basis {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .cc-basis__label {
+    min-width: 0;
+    color: var(--ss-text);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .cc-seg {
+    flex: none;
+    --ss-row: 24px;
+  }
+
+  .cc-seg .ss-seg__option {
+    padding: 0 12px;
+    font-size: 11px;
+  }
+
+  .cc-rank {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cc-row {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr) 118px;
+    align-items: center;
+    gap: 14px;
+    height: 22px;
+    font-size: 12.5px;
+  }
+
+  .cc-name {
+    overflow: hidden;
+    color: var(--ss-text);
+    white-space: nowrap;
+  }
+
+  .cc-row[data-best] .cc-name {
+    color: var(--ss-text-strong);
+    font-weight: 600;
+  }
+
+  .cc-track {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #f1f0ed;
+  }
+
+  .cc-fill {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--cc-gray);
+    transition: width 0.9s cubic-bezier(0.45, 0, 0.1, 1);
+  }
+
+  .cc-row[data-best] .cc-fill {
+    background: var(--cc-green);
+  }
+
+  /* Fixed slots, so a rolling figure never moves its neighbors */
+  .cc-value {
+    display: grid;
+    grid-template-columns: 50px 1fr;
+    align-items: baseline;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cc-t {
+    color: var(--ss-text-strong);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .cc-row[data-best] .cc-t {
+    font-weight: 600;
+  }
+
+  .cc-diff {
+    color: var(--ss-text-faint);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .cc-row[data-best] .cc-diff {
+    color: var(--cc-green);
+    font-weight: 600;
+  }
+
+  /* Filler (compact only): the variants table, cut by the stage's bottom edge */
+  .cc-table {
+    border: 1px solid var(--cc-grid);
+    border-radius: 10px;
+    background: var(--ss-surface);
+  }
+
+  .cc-table__row {
+    display: grid;
+    grid-template-columns: 1fr 60px 60px;
+    align-items: center;
+    height: 36px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--cc-grid);
+  }
+
+  /* Compact: the phone column. No browser chrome; the app's page as one
+     panel a gutter in from the top and sides, running off the bottom */
+  & .ss-stage[data-layout='compact'] {
+    --gutter: 16px;
+
+    .cc-panel {
+      position: absolute;
+      top: var(--gutter);
+      left: var(--gutter);
+      width: 326px;
+      height: 460px;
+      overflow: hidden;
+      border: 1px solid var(--cc-grid);
+      border-radius: 14px;
+      background: var(--ss-canvas);
+      box-shadow: var(--ss-shadow-hero);
+    }
+
+    .cc-top { height: 44px; padding: 0 14px; }
+    .cc-crumb { color: var(--ss-text); font-size: 12px; }
+    .cc-page { gap: 12px; padding: 14px 12px 0; }
+    .cc-rec { gap: 14px; padding: 14px 14px 16px; }
+    .cc-headline { font-size: 12px; }
+    .cc-seg .ss-seg__option { padding: 0 9px; }
+    .cc-row {
+      grid-template-columns: 86px minmax(0, 1fr) 90px;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+    .cc-value { grid-template-columns: 38px 1fr; gap: 6px; }
+    .cc-diff { font-size: 10.5px; }
+  }
+}
