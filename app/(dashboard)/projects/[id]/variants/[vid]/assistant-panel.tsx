@@ -118,7 +118,7 @@ export function AssistantPanel({ variantId, projectId, canApply }: { variantId: 
     const body = await res.json();
     setApplying(false);
     if (!res.ok) return setError(body.error);
-    router.push(`/projects/${projectId}/variants/${body.variantId}`);
+    router.push(`/projects/${projectId}?variant=${body.variantId}#variant`);
   }
 
   return (

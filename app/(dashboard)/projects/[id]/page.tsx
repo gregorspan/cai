@@ -16,10 +16,19 @@ import { recommend } from '@/lib/recommend';
 import { compareCompleteness } from '@/lib/completeness/compare';
 import { BiogenicToggle } from '@/components/carbon/biogenic-toggle';
 import { getIncludeBiogenic } from '@/lib/prefs';
+import { cn } from '@/lib/utils';
+import { VariantWorkspace } from './variants/[vid]/variant-workspace';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ variant?: string; tab?: string; v?: string }>;
+}) {
+  const sp = await searchParams;
   const { teamId, ent } = await pageTeam();
   const includeBiogenic = await getIncludeBiogenic();
   const { project, variants } = await projectView(teamId, Number((await params).id), ent.allStages, includeBiogenic);
@@ -45,6 +54,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   // Missing data across variants (#23): boundaries, data quality, and whether gaps could change the ranking.
   const completenessWarnings = compareCompleteness(ready.filter((v) => v.completeness).map((v) => ({ id: v.id, name: v.name, summary: v.completeness! })));
   const pending = variants.filter((v) => v.status !== 'ready').map((v) => ({ id: v.id, name: v.name, status: v.status, statusMessage: v.statusMessage }));
+
+  // The selected variant opens inline below the comparison (?variant=<id>); default: the recommended one.
+  const selected = variants.find((v) => v.id === Number(sp.variant)) ?? variants.find((v) => v.id === rec.best?.id) ?? variants[0];
+  const selectHref = (id: number, tab?: string) => `/projects/${project.id}?variant=${id}${tab ? `&tab=${tab}` : ''}#variant`;
 
   const highGaps = (v: (typeof variants)[number]) => v.completeness?.byPriority.high ?? 0;
 
@@ -91,9 +104,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </thead>
               <tbody className="divide-y">
                 {variants.map((v) => (
-                  <tr key={v.id} className="hover:bg-gray-50">
+                  <tr key={v.id} className={cn('hover:bg-gray-50', v.id === selected?.id && 'bg-emerald-50/60')}>
                     <Td>
-                      <Link href={`/projects/${project.id}/variants/${v.id}`} className="font-medium text-gray-900 hover:underline">{v.name}</Link>
+                      <Link href={selectHref(v.id)} className="font-medium text-gray-900 hover:underline">{v.name}</Link>
                       {v.status !== 'ready' && <span className="ml-2"><StatusChip status={v.status} /></span>}
                     </Td>
                     <Td className="text-right tabular-nums">{fmtT(v.result?.totals['A1-A3'])}</Td>
@@ -102,7 +115,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <Td className="text-right tabular-nums">{v.result ? `${v.result.coverage.pctIncluded.toFixed(0)}%` : '–'}</Td>
                     <Td className="text-right">
                       {v.completeness ? (
-                        <Link href={`/projects/${project.id}/variants/${v.id}?tab=completeness`} className="hover:underline">
+                        <Link href={selectHref(v.id, 'completeness')} className="hover:underline">
                           {highGaps(v) > 0 ? <Badge tone="red">{highGaps(v)} important</Badge> : <Badge tone="green">none important</Badge>}
                         </Link>
                       ) : '–'}
@@ -112,7 +125,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-gray-500">Tonnes of CO₂ equivalent, lower is better. Coverage = share of material lines that are counted.</p>
+          <p className="mt-2 text-xs text-gray-500">Tonnes of CO₂ equivalent, lower is better. Coverage = share of material lines that are counted. Click a variant to open its details below.</p>
         </section>
       )}
 
@@ -127,6 +140,38 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <UncertaintyComparison variants={ready.map((v) => ({ id: v.id, name: v.name, lines: v.lines!, quantitySources: v.quantitySources }))} groups={groups} allStages={ent.allStages} />
           </Suspense>
           {ready.length > 4 && <p className="text-xs text-gray-500">The chart shows the first 4 variants; the table lists all.</p>}
+        </section>
+      )}
+
+      {selected && (
+        <section id="variant" className="scroll-mt-4 border-t pt-6">
+          <VariantWorkspace
+            key={selected.id}
+            projectId={project.id}
+            variantId={selected.id}
+            tab={selected.id === Number(sp.variant) ? sp.tab : undefined}
+            versionNumber={selected.id === Number(sp.variant) && sp.v ? Number(sp.v) : null}
+            base={`/projects/${project.id}?variant=${selected.id}&`}
+            embedded
+            title={
+              variants.length > 1 ? (
+                <div role="tablist" aria-label="Variant" className="inline-flex flex-wrap rounded-lg border bg-gray-50 p-0.5 text-sm">
+                  {variants.map((v) => (
+                    <Link
+                      key={v.id}
+                      role="tab"
+                      aria-selected={v.id === selected.id}
+                      href={selectHref(v.id, sp.tab)}
+                      scroll={false}
+                      className={cn('rounded-md px-3 py-1.5', v.id === selected.id ? 'bg-white font-medium text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900')}
+                    >
+                      {v.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : undefined
+            }
+          />
         </section>
       )}
 
