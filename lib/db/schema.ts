@@ -695,6 +695,34 @@ export const assessmentHistory = pgTable(
   (t) => [index('assessment_history_assessment_idx').on(t.assessmentId, t.createdAt)]
 );
 
+/**
+ * Personal API tokens for the MCP endpoint (/api/mcp). Only the SHA-256 of the token is stored;
+ * the plaintext is shown once on creation. A token acts as its user within its team.
+ */
+export const apiTokens = pgTable(
+  'api_tokens',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 100 }).notNull(),
+    /** hex SHA-256 of the full token */
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    /** first characters of the token, shown in the UI to tell tokens apart */
+    prefix: varchar('prefix', { length: 16 }).notNull(),
+    lastUsedAt: timestamp('last_used_at'),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('api_tokens_team_idx').on(t.teamId)]
+);
+
+export type ApiToken = typeof apiTokens.$inferSelect;
+
 export type CertificationAssessmentRow = typeof certificationAssessments.$inferSelect;
 export type CriterionAssessmentRow = typeof criterionAssessments.$inferSelect;
 export type AssessmentEvidenceRow = typeof assessmentEvidence.$inferSelect;
