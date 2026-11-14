@@ -1,6 +1,13 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Material prices and uncertainty ranges moved under Team & billing.
+  async redirects() {
+    return [
+      { source: '/settings/prices', destination: '/dashboard/prices', permanent: true },
+      { source: '/settings/uncertainty', destination: '/dashboard/uncertainty', permanent: true }
+    ];
+  },
   experimental: {
     ppr: true,
     clientSegmentCache: true

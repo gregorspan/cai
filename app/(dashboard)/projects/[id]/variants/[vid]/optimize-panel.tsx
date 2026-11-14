@@ -125,7 +125,7 @@ export function OptimizePanel({ variantId, projectId, ready }: { variantId: numb
                     </Td>
                     <Td className="text-right tabular-nums">{fmtKg(s.savedKg)}</Td>
                     <Td className="text-right tabular-nums">{s.pctOfTotal.toFixed(1)}%</Td>
-                    <Td className="text-right text-xs">{s.costDeltaEur !== null ? `${s.costDeltaEur >= 0 ? '+' : ''}${fmtKg(s.costDeltaEur)} €` : <a href="/settings/prices" className="text-blue-700 underline" title={s.missingPrices.join(', ')}>add price</a>}</Td>
+                    <Td className="text-right text-xs">{s.costDeltaEur !== null ? `${s.costDeltaEur >= 0 ? '+' : ''}${fmtKg(s.costDeltaEur)} €` : <a href="/dashboard/prices" className="text-blue-700 underline" title={s.missingPrices.join(', ')}>add price</a>}</Td>
                   </tr>
                 ))}
               </tbody>

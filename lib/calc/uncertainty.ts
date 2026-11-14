@@ -1,6 +1,6 @@
 /**
  * Uncertainty ranges for the Monte Carlo simulation (#8). This file is the one place the
- * defaults live; /settings/uncertainty edits an override that is merged onto them.
+ * defaults live; /dashboard/uncertainty edits an override that is merged onto them.
  * Every value is a half-width as a fraction: 0.1 means the input is drawn from a triangular
  * distribution between −10 % and +10 % around the stated value (mode = the stated value).
  * No server-only imports: the settings form uses this module client-side.
