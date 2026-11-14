@@ -78,7 +78,7 @@ export async function UncertaintyComparison({ variants, groups, allStages }: { v
         </ul>
       )}
       <p className="mt-2 text-xs text-gray-500">
-        Error bars and ranges: P5–P95 of {mc.runs.toLocaleString('en-US')} Monte Carlo runs (seed {mc.seed}). Each run varies quantities (±{pct(settings.quantity.ifc)} from IFC, ±{pct(settings.quantity.excel)} from Excel), EPD values (±{pct(settings.epd.product_specific)} product-specific, ±{pct(settings.epd.industry_average)} industry average, ±{pct(settings.epd.generic)} generic) and density/thickness (±{pct(settings.conversion)}) with triangular distributions; an EPD used by two variants gets the same draw in both. Bars show the calculated value. <Link href="/settings/uncertainty" className="text-blue-700 underline">Change the ranges</Link>.
+        Error bars and ranges: P5–P95 of {mc.runs.toLocaleString('en-US')} Monte Carlo runs (seed {mc.seed}). Each run varies quantities (±{pct(settings.quantity.ifc)} from IFC, ±{pct(settings.quantity.excel)} from Excel), EPD values (±{pct(settings.epd.product_specific)} product-specific, ±{pct(settings.epd.industry_average)} industry average, ±{pct(settings.epd.generic)} generic) and density/thickness (±{pct(settings.conversion)}) with triangular distributions; an EPD used by two variants gets the same draw in both. Bars show the calculated value. <Link href="/dashboard/uncertainty" className="text-blue-700 underline">Change the ranges</Link>.
       </p>
       </Details>
     </>

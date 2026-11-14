@@ -131,7 +131,7 @@ export function moduleChartData(result: VariantResult, allStages: boolean) {
   });
 }
 
-/** EPDs used by the team's variants, with their prices (settings/prices). */
+/** EPDs used by the team's variants, with their prices (dashboard/prices). */
 export async function pricedMaterials(teamId: number) {
   const rows = await db
     .selectDistinct({
